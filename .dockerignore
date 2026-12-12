@@ -1,0 +1,11 @@
+work/
+media/
+*.db
+*.db-wal
+*.db-shm
+.git
+mobile/
+.env
+logs/
+__pycache__/
+*.pyc

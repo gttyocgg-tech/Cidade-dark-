@@ -1,0 +1,239 @@
+<Label>:
+    color: app.t.TXT
+
+<Cartao>:
+    orientation: "vertical"
+    padding: dp(12)
+    spacing: dp(4)
+    size_hint_y: None
+    height: self.minimum_height
+    canvas.before:
+        Color: rgba: app.t.SUP
+        RoundedRectangle: pos: self.pos  size: self.size  radius: [dp(10)]
+        Color: rgba: app.t.LINHA
+        Line: rounded_rectangle: (self.x, self.y, self.width, self.height, dp(10))
+
+<Acao>:
+    background_normal: ""
+    background_color: app.t.ACENTO if self.primario else app.t.SUP2
+    color: app.t.TXT
+    font_size: app.t.CORPO
+    bold: True
+    size_hint_y: None
+    height: dp(46)
+
+<Aba>:
+    background_normal: ""
+    background_color: app.t.SUP2 if self.state == "down" else app.t.BG
+    color: app.t.ACENTO if self.state == "down" else app.t.TXT2
+    font_size: app.t.MICRO
+    bold: True
+
+<Cidade>:
+    BoxLayout:
+        id: painel
+        orientation: "vertical"
+        size_hint_y: None
+        height: 0
+        padding: dp(14)
+        spacing: dp(8)
+        pos_hint: {"x": 0}
+        canvas.before:
+            Color: rgba: app.t.SUP
+            RoundedRectangle: pos: self.pos  size: self.size  radius: [dp(14), dp(14), 0, 0]
+        Label:
+            id: p_nome
+            font_size: app.t.TITULO
+            bold: True
+            size_hint_y: None
+            height: dp(28)
+            halign: "left"
+            text_size: self.width, None
+        Label:
+            id: p_info
+            font_size: app.t.MICRO
+            color: app.t.TXT2
+            size_hint_y: None
+            height: dp(20)
+            halign: "left"
+            text_size: self.width, None
+        BoxLayout:
+            size_hint_y: None
+            height: dp(46)
+            spacing: dp(8)
+            Acao:
+                text: "PRODUZIR"
+                primario: True
+                on_release: root.produzir()
+            Acao:
+                text: "FATOS"
+                on_release: root.fatos()
+            Acao:
+                text: "FECHAR"
+                on_release: root.fecha_painel()
+
+    BoxLayout:
+        pos_hint: {"top": 1}
+        size_hint_y: None
+        height: dp(52)
+        padding: dp(12), 0
+        canvas.before:
+            Color: rgba: app.t.BG[0], app.t.BG[1], app.t.BG[2], .82
+            Rectangle: pos: self.pos  size: self.size
+        Label:
+            text: "CIDADE"
+            font_size: app.t.MICRO
+            bold: True
+            color: app.t.TXT2
+            halign: "left"
+            text_size: self.size
+        Label:
+            id: contador
+            text: ""
+            font_size: app.t.MICRO
+            color: app.t.ALERTA
+            halign: "right"
+            text_size: self.size
+
+    BoxLayout:
+        pos_hint: {"x": 0, "y": 0}
+        size_hint_y: None
+        height: dp(56)
+        canvas.before:
+            Color: rgba: app.t.SUP
+            Rectangle: pos: self.pos  size: self.size
+        Aba:
+            text: "CIDADE"
+            on_release: app.ir("cidade")
+        Aba:
+            text: "FILA"
+            on_release: app.ir("fila")
+        Aba:
+            text: "FATOS"
+            on_release: app.ir("aprovacoes")
+        Aba:
+            text: "CUSTOS"
+            on_release: app.ir("custos")
+        Aba:
+            text: "CONFIG"
+            on_release: app.ir("config")
+
+<Fila>:
+    BoxLayout:
+        orientation: "vertical"
+        padding: dp(12)
+        Label:
+            id: topo
+            text: ""
+            font_size: app.t.MICRO
+            size_hint_y: None
+            height: dp(26)
+        Label:
+            text: "FILA"
+            font_size: app.t.TITULO
+            bold: True
+            size_hint_y: None
+            height: dp(32)
+            halign: "left"
+            text_size: self.width, None
+        ScrollView:
+            Label:
+                id: txt
+                text: ""
+                font_size: "11sp"
+                halign: "left"
+                valign: "top"
+                text_size: self.width, None
+        Acao:
+            text: "ATUALIZAR"
+            on_release: root.puxar()
+
+<Aprovacoes>:
+    BoxLayout:
+        orientation: "vertical"
+        padding: dp(10)
+        Label:
+            text: "APROVACOES"
+            font_size: app.t.TITULO
+            bold: True
+            size_hint_y: None
+            height: dp(32)
+            halign: "left"
+            text_size: self.width, None
+        ScrollView:
+            BoxLayout:
+                id: lista
+                orientation: "vertical"
+                spacing: dp(6)
+                size_hint_y: None
+                height: self.minimum_height
+
+<Custos>:
+    BoxLayout:
+        orientation: "vertical"
+        padding: dp(12)
+        spacing: dp(10)
+        Label:
+            id: titulo
+            text: "CUSTO E COTA"
+            font_size: app.t.TITULO
+            bold: True
+            size_hint_y: None
+            height: dp(34)
+            halign: "left"
+            text_size: self.width, None
+        Cartao:
+            Label:
+                id: clima_det
+                text: ""
+                font_size: app.t.CORPO
+                halign: "left"
+                text_size: self.width, None
+        ScrollView:
+            BoxLayout:
+                id: lista
+                orientation: "vertical"
+                spacing: dp(6)
+                size_hint_y: None
+                height: self.minimum_height
+        Acao:
+            id: bt
+            text: "PAUSAR"
+            on_release: root.alternar()
+
+<Config>:
+    BoxLayout:
+        orientation: "vertical"
+        padding: dp(16)
+        spacing: dp(10)
+        Label:
+            text: "BACKEND"
+            font_size: app.t.TITULO
+            bold: True
+            size_hint_y: None
+            height: dp(34)
+            halign: "left"
+            text_size: self.width, None
+        TextInput:
+            id: api
+            hint_text: "http://127.0.0.1:8000"
+            size_hint_y: None
+            height: dp(44)
+        TextInput:
+            id: key
+            hint_text: "API key"
+            password: True
+            size_hint_y: None
+            height: dp(44)
+        Acao:
+            text: "SALVAR"
+            primario: True
+            on_release: root.salvar()
+        Label:
+            id: msg
+            text: ""
+            size_hint_y: None
+            height: dp(60)
+            halign: "left"
+            text_size: self.width, None
+        Widget:

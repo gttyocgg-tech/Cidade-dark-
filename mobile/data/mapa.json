@@ -1,0 +1,5 @@
+[
+ {"id": "fila", "nome": "Campo", "nivel": 1, "x": 0.5, "y": 0.46},
+ {"id": "apr", "nome": "Rotunda", "nivel": 1, "x": 0.4, "y": 0.24},
+ {"id": "custo", "nome": "Galpao", "nivel": 1, "x": 0.6, "y": 0.22}
+]
