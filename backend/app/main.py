@@ -40,6 +40,9 @@ class ChannelIn(BaseModel):
     voice: str = "pt-BR-AntonioNeural"
     minutes: float = 6
     projeto: int = 1
+    idioma: str = "pt-BR"
+    referencias: str = ""
+    estilo: str = ""
 
 class JobIn(BaseModel):
     channel_id: str
@@ -69,6 +72,13 @@ def add_channel(ch: ChannelIn):
                   "projeto,created_at) VALUES(?,?,?,?,?,?,?,?)",
                   (cid, ch.name, ch.niche, ch.refresh_token, ch.voice, ch.minutes,
                    ch.projeto, time.time()))
+        if ch.referencias or ch.estilo:
+            try:
+                c.execute("UPDATE channels SET lang=?, ref_video=?, estilo=?, origem='zero' "
+                          "WHERE id=?", (ch.idioma[:10], ch.referencias[:1500],
+                                         ch.estilo[:1500], cid))
+            except Exception:
+                pass
     return {"id": cid}
 
 @app.post("/jobs", dependencies=D)

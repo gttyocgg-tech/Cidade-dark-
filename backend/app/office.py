@@ -164,6 +164,12 @@ def run(job_id):
                           for f in fontes[:6])
         brief = (f"Nicho: {ch['niche']}\nTema: {job['topic'] or 'livre'}\n{mem}\n\n"
                  f"FONTES (nao invente fora daqui):\n{bloco}")
+        k = ch.keys()
+        if "ref_video" in k and ch["ref_video"]:
+            brief += ("\n\nCANAIS DE INSPIRACAO (so para entender o publico e o formato; "
+                      "NAO copie titulos, roteiros nem ideias deles):\n" + ch["ref_video"][:800])
+        if "estilo" in k and ch["estilo"]:
+            brief += "\n\nEDICAO DESEJADA PELO DONO:\n" + ch["estilo"][:800]
 
         script, score, fb, rep, ver, res = "", 0, "", False, "ok", []
         for rev in range(MAX_REV + 2):

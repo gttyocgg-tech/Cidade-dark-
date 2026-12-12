@@ -65,12 +65,14 @@ dialog{background:var(--sup);color:var(--txt);border:1px solid var(--linha);bord
 dialog::backdrop{background:rgba(0,0,0,.6)}
 dialog h2{margin:0 0 6px;font-size:17px}
 dialog p{margin:0 0 12px;color:var(--txt2);font-size:14px;line-height:1.4}
-input{width:100%;font:inherit;color:var(--txt);background:var(--bg);border:1px solid var(--linha);
+input,textarea{width:100%;font:inherit;color:var(--txt);background:var(--bg);border:1px solid var(--linha);
   border-radius:10px;padding:10px 12px;min-height:44px}
 .cp{display:block;font-size:13px;color:var(--txt2);margin-top:10px}
-.cp input,.cp select{display:block;margin-top:4px;color:var(--txt)}
+.cp input,.cp select,.cp textarea{display:block;margin-top:4px;color:var(--txt)}
 select{width:100%;font:inherit;color:var(--txt);background:var(--bg);border:1px solid var(--linha);border-radius:10px;padding:10px 12px;min-height:44px}
-.dupla{display:grid;grid-template-columns:1fr 110px;gap:10px}
+.dupla{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+textarea{resize:vertical;line-height:1.35}
+dialog form{max-height:82vh;overflow:auto}
 dialog .acoes{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
 .dica{position:absolute;left:0;right:0;bottom:calc(8px + env(safe-area-inset-bottom));text-align:center;
   font-size:12px;color:rgba(14,17,22,.75);pointer-events:none}
@@ -109,17 +111,20 @@ body.noite .dica{color:rgba(232,236,240,.6)}
 
 <dialog id="dNovo">
   <form method="dialog" id="fNovo">
-    <h2>Novo canal</h2>
-    <p>Vira um prédio novo na cidade, em obra até publicar o primeiro vídeo.</p>
-    <label class="cp">Nome do canal<input id="nNome" required maxlength="60" autocomplete="off" placeholder="ex.: Mistérios Sem Face"></label>
-    <label class="cp">Nicho<input id="nNicho" required maxlength="80" autocomplete="off" placeholder="ex.: histórias de terror"></label>
+    <h2>✨ Criar um canal do zero</h2>
+    <p>Diga o nicho e os canais que te inspiram. O canal vira um prédio novo na cidade, em obra até o primeiro vídeo.</p>
+    <label class="cp">Nome do canal *<input id="nNome" required maxlength="60" autocomplete="off" placeholder="ex.: Mistérios Sem Face"></label>
+    <label class="cp">Nicho *<input id="nNicho" required maxlength="80" autocomplete="off" placeholder="ex.: histórias de terror"></label>
     <div class="dupla">
-      <label class="cp">Voz<select id="nVoz"><option value="pt-BR-AntonioNeural">Antônio (homem)</option><option value="pt-BR-FranciscaNeural">Francisca (mulher)</option><option value="pt-BR-ThalitaMultilingualNeural">Thalita (mulher)</option></select></label>
-      <label class="cp">Minutos<input id="nMin" type="number" min="1" max="60" step="0.5" value="6"></label>
+      <label class="cp">Idioma dos vídeos<select id="nIdioma"><option value="pt-BR">Português (Brasil)</option></select></label>
+      <label class="cp">Formato<select id="nFormato"><option value="6">Vídeos longos</option><option value="1">Shorts</option></select></label>
     </div>
+    <label class="cp">Canais de referência (um por linha, link ou nome) *<textarea id="nRefs" required rows="3" maxlength="1500" placeholder="https://youtube.com/@canal&#10;Nome de outro canal"></textarea></label>
+    <label class="cp">Thumbnails de referência (imagens)<input id="nThumbs" type="file" accept="image/*" multiple></label>
+    <label class="cp">Como você imagina a edição? (opcional: prompt ou link de vídeo de exemplo)<textarea id="nEstilo" rows="3" maxlength="1500" placeholder="ex.: cortes rápidos, ilustração parada, narração calma"></textarea></label>
     <p id="nErro" role="alert" style="color:var(--acento);margin:8px 0 0"></p>
     <div class="acoes">
-      <button type="button" id="nCancela">Cancelar</button>
+      <button type="button" id="nCancela">Voltar</button>
       <button type="submit" class="pri" id="nOk">Criar canal</button>
     </div>
   </form>
@@ -594,25 +599,35 @@ $("#cena").addEventListener("click", ev => {
 const dNovo = $("#dNovo");
 $("#bNovo").onclick = () => {
   if(!KEY){ $("#bChave").click(); return; }
-  $("#nErro").textContent = ""; $("#nNome").value = ""; $("#nNicho").value = "";
+  $("#fNovo").reset(); $("#nErro").textContent = "";
   dNovo.showModal(); $("#nNome").focus();
 };
 $("#nCancela").onclick = () => dNovo.close();
 $("#fNovo").addEventListener("submit", async ev => {
   ev.preventDefault();
-  const nome = $("#nNome").value.trim(), nicho = $("#nNicho").value.trim(), min = parseFloat($("#nMin").value);
-  if(!nome || !nicho){ $("#nErro").textContent = "Preencha o nome e o nicho."; return; }
-  if(!(min >= 1 && min <= 60)){ $("#nErro").textContent = "Os minutos vão de 1 a 60."; return; }
-  const ok = $("#nOk"); ok.disabled = true; $("#nErro").textContent = "";
+  const nome = $("#nNome").value.trim(), nicho = $("#nNicho").value.trim(), refs = $("#nRefs").value.trim();
+  if(!nome || !nicho || !refs){ $("#nErro").textContent = "Preencha nome, nicho e pelo menos um canal de referência."; return; }
+  const fotos = [...$("#nThumbs").files].filter(f => f.type.startsWith("image/")).slice(0, 12);
+  if(fotos.some(f => f.size > 8e6)){ $("#nErro").textContent = "Cada imagem pode ter até 8 MB."; return; }
+  const ok = $("#nOk"); ok.disabled = true; $("#nErro").textContent = ""; ok.textContent = "Criando…";
+  let aviso = "";
   try{
     const r = await api("/channels", {method:"POST", headers:{"content-type":"application/json"},
-      body: JSON.stringify({name:nome, niche:nicho, voice:$("#nVoz").value, minutes:min})});
+      body: JSON.stringify({name:nome, niche:nicho, minutes:parseFloat($("#nFormato").value),
+        idioma:$("#nIdioma").value, referencias:refs, estilo:$("#nEstilo").value.trim()})});
+    if(fotos.length){
+      try{
+        const fd = new FormData(); fd.append("channel_id", r.id); fd.append("tipo", "ref");
+        fotos.forEach(f => fd.append("files", f, f.name));
+        await api("/storage/upload", {method:"POST", body:fd});
+      }catch(e){ aviso = " As imagens não subiram (" + esc(e.message) + ")."; }
+    }
     dNovo.close();
     await carregar();
     SEL = null;
-    abrir(`<h2>Canal criado</h2><p><b>${esc(nome)}</b> ganhou um prédio na cidade (em obra). A conta do YouTube ainda não está ligada a ele.</p><div class="acoes"><button class="pri" data-a="fechar">Ok</button></div>`);
+    abrir(`<h2>Canal criado</h2><p><b>${esc(nome)}</b> ganhou um prédio na cidade (em obra). A conta do YouTube ainda não está ligada a ele.${aviso}</p><div class="acoes"><button class="pri" data-a="fechar">Ok</button></div>`);
   }catch(e){ $("#nErro").textContent = e.message; }
-  finally{ ok.disabled = false; }
+  finally{ ok.disabled = false; ok.textContent = "Criar canal"; }
 });
 const dlg = $("#dlg");
 $("#bChave").onclick = () => { $("#iChave").value = ""; dlg.showModal(); $("#iChave").focus(); };
