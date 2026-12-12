@@ -424,6 +424,19 @@ def ia_custom_salvar(d: CustomIn):
     segredos.salvar("CUSTOM_LLM_KEY", k)
     return {"ok": True}
 
+@router.post("/ia/testar")
+async def ia_testar():
+    from . import roteador
+    prov = [n for n, *_ in roteador._provs()]
+    if not prov:
+        return {"ok": False, "msg": "nenhuma IA de texto configurada ainda"}
+    t0 = time.time()
+    try:
+        r = await roteador.chamar("Responda só: ok", "Responda de forma curta.", max_tokens=20)
+        return {"ok": True, "msg": f"funcionou ({round(time.time()-t0, 1)} s): {r[:60]}"}
+    except Exception as e:
+        return {"ok": False, "msg": "falhou: " + str(e)[:200]}
+
 @router.delete("/ia/custom")
 def ia_custom_apagar():
     for n in segredos.CUSTOM:

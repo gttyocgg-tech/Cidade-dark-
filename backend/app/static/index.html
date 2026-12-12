@@ -543,6 +543,8 @@ async function abrirAlvo(id){
         <div class="busca"><input id="cModelo" value="${esc(cus.modelo)}" placeholder="modelo (ex.: openai/gpt-4o-mini)" aria-label="Modelo" autocomplete="off"></div>
         <div class="busca"><input id="cChave" type="password" placeholder="cole a chave da API" aria-label="Chave da outra IA" autocomplete="off"><button class="pri" data-a="addcustom">Salvar</button></div>
         ${cus.chave ? `<div class="acoes" style="margin-top:6px"><button data-a="limpacustom">Desligar outra IA</button></div>` : ""}
+        <div class="acoes" style="margin-top:6px"><button data-a="testaia">Testar se as IAs de texto funcionam</button></div>
+        <div id="cTeste" role="status" style="font-size:13px;margin-top:6px"></div>
         <div id="cErro" role="alert" style="color:var(--acento);font-size:13px"></div>
         <div class="acoes"><button data-a="fechar">Fechar</button></div>`);
     } else if(id === "custo"){
@@ -557,6 +559,12 @@ painel.addEventListener("click", async ev => {
   if(b.dataset.a === "fechar") fechar();
   else if(b.dataset.a === "chave") $("#bChave").click();
   else if(b.dataset.a === "buscar") buscar();
+  else if(b.dataset.a === "testaia"){
+    const t = $("#cTeste"); b.disabled = true; t.style.color = ""; t.textContent = "Testando… (até 1 minuto)";
+    try{ const r = await api("/ia/testar", {method:"POST"}); t.style.color = r.ok ? "#3fb67a" : "var(--acento)"; t.textContent = (r.ok ? "✓ " : "✗ ") + r.msg; }
+    catch(e){ t.style.color = "var(--acento)"; t.textContent = "✗ " + e.message; }
+    b.disabled = false;
+  }
   else if(["postar","descartar","ferias","revogar","addchave","addsegredo","limpasegredo","addcustom","limpacustom"].includes(b.dataset.a)){
     const ac = b.dataset.a, id = encodeURIComponent(b.dataset.id || "");
     const aviso = {postar:"Enviar este vídeo ao YouTube como PRIVADO? Isso usa a cota do YouTube.",
