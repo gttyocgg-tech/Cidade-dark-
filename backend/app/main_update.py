@@ -395,6 +395,36 @@ def segredos_salvar(d: SegredoIn):
     segredos.salvar(d.nome, v)
     return {"ok": True}
 
+class CustomIn(BaseModel):
+    url: str
+    modelo: str
+    chave: str
+
+@router.get("/ia/custom")
+def ia_custom():
+    return {"url": os.getenv("CUSTOM_LLM_URL", ""), "modelo": os.getenv("CUSTOM_LLM_MODEL", ""),
+            "chave": bool(os.getenv("CUSTOM_LLM_KEY"))}
+
+@router.post("/ia/custom")
+def ia_custom_salvar(d: CustomIn):
+    u, m, k = d.url.strip(), d.modelo.strip(), d.chave.strip()
+    if not u.startswith("https://") or len(u) > 200 or any(c.isspace() for c in u):
+        raise HTTPException(400, "o endereço deve começar com https://")
+    if not m or len(m) > 120 or any(c.isspace() for c in m):
+        raise HTTPException(400, "digite o nome do modelo, sem espaços")
+    if len(k) < 6 or len(k) > 500 or any(c.isspace() for c in k):
+        raise HTTPException(400, "cole a chave completa, sem espaços")
+    segredos.salvar("CUSTOM_LLM_URL", u)
+    segredos.salvar("CUSTOM_LLM_MODEL", m)
+    segredos.salvar("CUSTOM_LLM_KEY", k)
+    return {"ok": True}
+
+@router.delete("/ia/custom")
+def ia_custom_apagar():
+    for n in segredos.CUSTOM:
+        segredos.apagar(n)
+    return {"ok": True}
+
 @router.delete("/segredos/{nome}")
 def segredos_apagar(nome: str):
     if nome not in segredos.NOMES:

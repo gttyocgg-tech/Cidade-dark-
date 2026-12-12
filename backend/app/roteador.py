@@ -7,6 +7,9 @@ _uso, _cool, _dia = {}, {}, ""
 
 def _provs():
     p = []
+    if all(os.getenv(k) for k in ("CUSTOM_LLM_URL", "CUSTOM_LLM_MODEL", "CUSTOM_LLM_KEY")):
+        p.append(("custom", os.environ["CUSTOM_LLM_URL"].rstrip("/"),
+                  os.environ["CUSTOM_LLM_MODEL"], os.environ["CUSTOM_LLM_KEY"], 3000))
     if os.getenv("GROQ_API_KEY"):
         p.append(("groq", "https://api.groq.com/openai/v1",
                   os.getenv("MODEL_ROTEIRISTA", "llama-3.3-70b-versatile"),

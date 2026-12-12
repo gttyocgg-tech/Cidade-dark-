@@ -519,7 +519,8 @@ async function abrirAlvo(id){
       abrir(`<h2>Torre de Busca</h2><p>Procure canais novos em alta no YouTube.</p><div class="busca"><input id="qBusca" placeholder="ex.: histórias de terror" aria-label="Buscar canais"><button class="pri" data-a="buscar">Buscar</button></div><div id="saiBusca"></div><div class="acoes"><button data-a="fechar">Fechar</button></div>`);
       $("#qBusca").focus();
     } else if(id === "chaves"){
-      const [ks, mc, sg] = await Promise.allSettled([api("/yt/keys"), api("/mcp/estado"), api("/segredos")]);
+      const [ks, mc, sg, cu] = await Promise.allSettled([api("/yt/keys"), api("/mcp/estado"), api("/segredos"), api("/ia/custom")]);
+      const cus = cu.status === "fulfilled" ? cu.value : {url:"",modelo:"",chave:false};
       const ia = sg.status === "fulfilled" ? sg.value : [];
       const k = ks.status === "fulfilled" ? ks.value : [];
       abrir(`<h2>Cofre · chaves</h2><p style="margin:0 0 4px">YouTube (para Busca e Amaze)</p><div class="linhas">${k.length ? k.map(x => `<div><span>${esc(x.nome)} · ${x.ativa ? (x.cooldown ? "descansando" : "ativa") : "desligada"} · uso ${x.usado}</span>${x.ativa ? `<button data-a="revogar" data-id="${esc(x.id)}" style="min-height:30px;padding:2px 10px;font-size:12px">Desligar</button>` : ""}</div>`).join("") : linha("Chaves","nenhuma")}${mc.status === "fulfilled" ? linha("Acessos MCP", mc.value.tokens.filter(t => t.ativo).length+" ativos") + linha("MCP escrita", mc.value.escrita ? "ligada" : "desligada") : ""}</div>
@@ -531,6 +532,13 @@ async function abrirAlvo(id){
         <div class="busca"><select id="sNome" aria-label="Qual chave">${ia.map(x => `<option value="${esc(x.nome)}">${esc(x.rotulo)}</option>`).join("")}</select></div>
         <div class="busca"><input id="sValor" type="password" placeholder="cole a chave aqui" aria-label="Valor da chave" autocomplete="off"><button class="pri" data-a="addsegredo">Salvar</button></div>
         <div id="sErro" role="alert" style="color:var(--acento);font-size:13px"></div>
+        <p style="margin:14px 0 4px">Outra IA: um serviço com vários modelos juntos (ex.: OpenRouter)</p>
+        <div class="linhas">${linha("Situação", cus.chave && cus.url && cus.modelo ? "ligada · "+esc(cus.modelo) : "desligada")}</div>
+        <div class="busca"><input id="cUrl" value="${esc(cus.url || "https://openrouter.ai/api/v1")}" placeholder="endereço (https://…/v1)" aria-label="Endereço da API" autocomplete="off"></div>
+        <div class="busca"><input id="cModelo" value="${esc(cus.modelo)}" placeholder="modelo (ex.: openai/gpt-4o-mini)" aria-label="Modelo" autocomplete="off"></div>
+        <div class="busca"><input id="cChave" type="password" placeholder="cole a chave da API" aria-label="Chave da outra IA" autocomplete="off"><button class="pri" data-a="addcustom">Salvar</button></div>
+        ${cus.chave ? `<div class="acoes" style="margin-top:6px"><button data-a="limpacustom">Desligar outra IA</button></div>` : ""}
+        <div id="cErro" role="alert" style="color:var(--acento);font-size:13px"></div>
         <div class="acoes"><button data-a="fechar">Fechar</button></div>`);
     } else if(id === "custo"){
       const c = await api("/custos");
@@ -544,12 +552,12 @@ painel.addEventListener("click", async ev => {
   if(b.dataset.a === "fechar") fechar();
   else if(b.dataset.a === "chave") $("#bChave").click();
   else if(b.dataset.a === "buscar") buscar();
-  else if(["postar","descartar","ferias","revogar","addchave","addsegredo","limpasegredo"].includes(b.dataset.a)){
+  else if(["postar","descartar","ferias","revogar","addchave","addsegredo","limpasegredo","addcustom","limpacustom"].includes(b.dataset.a)){
     const ac = b.dataset.a, id = encodeURIComponent(b.dataset.id || "");
     const aviso = {postar:"Enviar este vídeo ao YouTube como PRIVADO? Isso usa a cota do YouTube.",
                    descartar:"Descartar este vídeo do estoque?",
                    ferias: b.dataset.on === "1" ? "Ligar o modo férias? Vídeos agendados voltam para o estoque." : "",
-                   revogar:"Desligar esta chave?", limpasegredo:"Remover esta chave do cofre?"}[ac];
+                   revogar:"Desligar esta chave?", limpasegredo:"Remover esta chave do cofre?", limpacustom:"Desligar a outra IA?"}[ac];
     if(aviso && !confirm(aviso)) return;
     b.disabled = true;
     try{
@@ -558,14 +566,16 @@ painel.addEventListener("click", async ev => {
       else if(ac === "ferias") await api("/amaze/ferias?on="+(b.dataset.on === "1"), {method:"POST"});
       else if(ac === "revogar") await api("/yt/keys/"+id, {method:"DELETE"});
       else if(ac === "limpasegredo") await api("/segredos/"+encodeURIComponent(b.dataset.n), {method:"DELETE"});
+      else if(ac === "limpacustom") await api("/ia/custom", {method:"DELETE"});
+      else if(ac === "addcustom") await api("/ia/custom", {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify({url:$("#cUrl").value, modelo:$("#cModelo").value, chave:$("#cChave").value})});
       else if(ac === "addsegredo") await api("/segredos", {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify({nome:$("#sNome").value, valor:$("#sValor").value})});
       else {
         await api("/yt/keys", {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify({nome:$("#kNome").value, chave:$("#kChave").value})});
       }
-      abrirAlvo(["revogar","addchave","addsegredo","limpasegredo"].includes(ac) ? "chaves" : "amaze");
+      abrirAlvo(["revogar","addchave","addsegredo","limpasegredo","addcustom","limpacustom"].includes(ac) ? "chaves" : "amaze");
     }catch(e){
       b.disabled = false;
-      const k = $(ac === "addsegredo" ? "#sErro" : "#kErro"); if((ac === "addchave" || ac === "addsegredo") && k) k.textContent = e.message;
+      const k = $(ac === "addcustom" ? "#cErro" : ac === "addsegredo" ? "#sErro" : "#kErro"); if(["addchave","addsegredo","addcustom"].includes(ac) && k) k.textContent = e.message;
       else abrir(`<h2>Não deu</h2><p>${esc(e.message)}</p><div class="acoes"><button data-a="fechar">Fechar</button></div>`);
     }
   }

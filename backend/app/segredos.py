@@ -11,6 +11,7 @@ NOMES = {
     "CF_ACC": "Imagem · Cloudflare (ID da conta)",
     "TAVILY_KEY": "Pesquisa · Tavily",
 }
+CUSTOM = ("CUSTOM_LLM_URL", "CUSTOM_LLM_MODEL", "CUSTOM_LLM_KEY")
 _orig = {}
 
 def _tabela():
@@ -21,7 +22,7 @@ def carregar():
     _tabela()
     with db.conn() as c:
         for r in c.execute("SELECT nome,valor_enc FROM segredos"):
-            if r["nome"] in NOMES:
+            if r["nome"] in NOMES or r["nome"] in CUSTOM:
                 try:
                     _orig.setdefault(r["nome"], os.environ.get(r["nome"]))
                     os.environ[r["nome"]] = decrypt(r["valor_enc"])
