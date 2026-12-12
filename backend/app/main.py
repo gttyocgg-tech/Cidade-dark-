@@ -1,6 +1,6 @@
 import os, secrets, time, uuid, webbrowser
 from fastapi import FastAPI, Header, HTTPException, UploadFile, File, Form
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, FileResponse
 from pydantic import BaseModel
 from . import db, office, midia, experimento, ritmo, clima, oauth_local
 
@@ -42,6 +42,12 @@ class ChannelIn(BaseModel):
 class JobIn(BaseModel):
     channel_id: str
     topic: str | None = None
+
+_PAGINA = os.path.join(os.path.dirname(__file__), "static", "index.html")
+
+@app.get("/", include_in_schema=False)
+def inicio():
+    return FileResponse(_PAGINA, media_type="text/html")
 
 @app.get("/health")
 def health():
