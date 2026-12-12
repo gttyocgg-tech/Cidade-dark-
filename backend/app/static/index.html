@@ -534,7 +534,6 @@ async function abrirAlvo(id){
         <div class="busca"><input id="sValor" type="password" placeholder="cole a chave aqui" aria-label="Valor da chave" autocomplete="off"><button class="pri" data-a="addsegredo">Salvar</button></div>
         <div id="sErro" role="alert" style="color:var(--acento);font-size:13px"></div>
         <p style="margin:14px 0 4px">Outra IA: um serviço com vários modelos juntos (ex.: OpenRouter)</p>
-        <div class="linhas">${linha("Situação", cus.chave && cus.url && cus.modelo ? "ligada · "+esc(cus.modelo) : "desligada")}</div>
         <div class="busca"><input id="cUrl" value="${esc(cus.url || "https://openrouter.ai/api/v1")}" placeholder="endereço (https://…/v1)" aria-label="Endereço da API" autocomplete="off"></div>
         <div class="busca"><input id="cModelo" value="${esc(cus.modelo)}" placeholder="modelo (ex.: openai/gpt-4o-mini)" aria-label="Modelo" autocomplete="off"></div>
         <div class="busca"><input id="cChave" type="password" placeholder="cole a chave da API" aria-label="Chave da outra IA" autocomplete="off"><button class="pri" data-a="addcustom">Salvar</button></div>
