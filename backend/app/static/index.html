@@ -71,6 +71,16 @@ dialog .acoes{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
 .dica{position:absolute;left:0;right:0;bottom:calc(8px + env(safe-area-inset-bottom));text-align:center;
   font-size:12px;color:rgba(14,17,22,.75);pointer-events:none}
 body.noite .dica{color:rgba(232,236,240,.6)}
+.onda{animation:onda 3s ease-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes onda{from{transform:scale(.3);opacity:.9}to{transform:scale(1.7);opacity:0}}
+#painel{max-height:64vh;overflow:auto}
+.busca{display:flex;gap:8px;margin:8px 0}.busca input{flex:1}
+.pill{display:inline-block;padding:1px 9px;border-radius:99px;font-size:12px;border:1px solid var(--linha)}
+.res{padding:6px 0;border-bottom:1px solid var(--linha);font-size:13px;color:var(--txt2)}
+.res a{color:var(--txt);font-weight:600}
+.ach{margin:6px 0;padding:8px;border:1px solid var(--linha);border-radius:10px;font-size:13px}
+.ach .acoes{margin-top:6px}.ach button{min-height:34px;padding:4px 10px;font-size:13px}
+.nota{font-size:34px;font-weight:700;line-height:1}
 @media (max-width:520px){.tx{display:none}h1{font-size:15px}}
 @media (prefers-reduced-motion:reduce){.cloud,.balao,.beacon{animation:none}}
 </style>
@@ -106,7 +116,7 @@ body.noite .dica{color:rgba(232,236,240,.6)}
 <script>
 "use strict";
 /* ---------- estado ---------- */
-let KEY = "", NIGHT = false, CANAIS = [], SEL = null;
+let KEY = "", NIGHT = false, CANAIS = [], SEL = null, CID = {}, EST = {saude:null, amaze:null};
 const $ = s => document.querySelector(s);
 const guarda = {
   get(k){ try{ return localStorage.getItem(k) || ""; }catch(e){ return ""; } },
@@ -178,9 +188,17 @@ const anel = (r,n=96) => Array.from({length:n+1}, (_,i) => P(r*Math.cos(i/n*6.28
 
 /* ---------- layout (estável: não muda com a lista de canais) ---------- */
 const RING = 5.7;
+const LUG = [
+  {id:"pref",  nome:"Prefeitura", a:225, cor:"#e4572e", alt:136},
+  {id:"saude", nome:"Saúde",      a:315, cor:"#3cdc97", alt:78},
+  {id:"amaze", nome:"Amaze",      a:135, cor:"#f2c14e", alt:58},
+  {id:"busca", nome:"Busca",      a:45,  cor:"#3cb6e0", alt:86},
+  {id:"chaves",nome:"Chaves",     a:22,  cor:"#8d6ee0", alt:56},
+].map(l => ({...l, x:7.3*Math.cos(l.a*Math.PI/180), y:7.3*Math.sin(l.a*Math.PI/180)}));
 const slots = [];
 for(let i=0;i<8;i++){ const a = (22.5+45*i)*Math.PI/180; slots.push({x:4.6*Math.cos(a), y:4.6*Math.sin(a), r:1.7}); }
-for(let i=0;i<12;i++){ const a = (15+30*i)*Math.PI/180; slots.push({x:7.7*Math.cos(a), y:7.7*Math.sin(a), r:1.4}); }
+for(let i=0;i<12;i++){ const a = (15+30*i)*Math.PI/180, x = 7.7*Math.cos(a), y = 7.7*Math.sin(a);
+  if(!LUG.some(l => Math.hypot(l.x-x,l.y-y) < 2.2)) slots.push({x, y, r:1.4}); }
 const ROT = {x:-1.2, y:7.0, r:1.1}, GAL = {x:6.5, y:-1.4, w:2.0, d:1.5};
 const GALC = {x:GAL.x+GAL.w/2, y:GAL.y+GAL.d/2};
 const noCampo = (x,y,m=0) => Math.abs(x) < 4.1+m && Math.abs(y) < 2.8+m;
@@ -192,6 +210,7 @@ function livre(x,y,raio,lista){
   if(Math.hypot(x-ROT.x,y-ROT.y) < ROT.r+raio+.5) return false;
   if(Math.hypot(x-GALC.x,y-GALC.y) < 1.9+raio) return false;
   for(const s of slots.slice(0,8)) if(Math.hypot(x-s.x,y-s.y) < s.r+raio-.2) return false;
+  for(const l of LUG) if(Math.hypot(x-l.x,y-l.y) < 1.6+raio) return false;
   for(const o of lista) if(Math.hypot(x-o.x,y-o.y) < o.r+raio) return false;
   return true;
 }
@@ -224,6 +243,50 @@ const decor = (() => {
   }
   return {pred:out, arv};
 })();
+
+/* ---------- lugares da atualização ---------- */
+const poly = (a,c) => `<polygon points="${pts(a)}" fill="${c}"/>`;
+function lugar(l){
+  const k = K(), x = l.x, y = l.y;
+  if(l.id === "pref"){
+    let s = box(x-.7,y-.55,1.4,1.1,56,"#e9dcc0",{seed:11,roof:"#b5472f",rh:12});
+    s += box(x-.26,y-.26,.52,.52,104,"#dccfae",{seed:12,roof:"#7a2e1f",rh:16});
+    const t = P(x,y,120);
+    return s + `<line x1="${t[0]}" y1="${t[1]}" x2="${t[0]}" y2="${t[1]-20}" stroke="#555" stroke-width="1.5"/><polygon points="${t[0]},${t[1]-20} ${t[0]+14},${t[1]-15} ${t[0]},${t[1]-10}" fill="#e4572e"/>`;
+  }
+  if(l.id === "saude"){
+    const bc = {ok:"#3cdc97",atencao:"#f2c14e",critico:"#e4572e"}[EST.saude && EST.saude.nivel] || "#9aa5b1";
+    let s = box(x-.6,y-.6,1.2,1.2,56,"#f1f4f6",{seed:21}), cz = sh("#d6293a",k);
+    const L = (u,z) => P(x-.6+u*1.2,y+.6,z), Rr = (u,z) => P(x+.6,y-.6+u*1.2,z);
+    s += poly([L(.3,31),L(.7,31),L(.7,37),L(.3,37)],cz) + poly([L(.44,24),L(.56,24),L(.56,44),L(.44,44)],cz);
+    s += poly([Rr(.3,31),Rr(.7,31),Rr(.7,37),Rr(.3,37)],sh("#b5202f",k)) + poly([Rr(.44,24),Rr(.56,24),Rr(.56,44),Rr(.44,44)],sh("#b5202f",k));
+    const t = P(x,y,56);
+    return s + `<circle class="beacon" cx="${t[0]}" cy="${t[1]-6}" r="4.2" fill="${bc}"/>`;
+  }
+  if(l.id === "amaze"){
+    let s = box(x-.75,y-.6,1.5,1.2,33,"#8ea4b8",{seed:31,roof:"#4f6477",rh:11});
+    for(let i=0;i<3;i++){ const u0 = .1+i*.3, u1 = u0+.22, X = u => x-.75+u*1.5;
+      s += poly([P(X(u0),y+.6,0),P(X(u1),y+.6,0),P(X(u1),y+.6,17),P(X(u0),y+.6,17)], sh("#24323f",k)); }
+    return s + box(x+.85,y+.05,.32,.32,10,"#c49a5a",{seed:32}) + box(x+.9,y+.42,.3,.3,8,"#b88a4a",{seed:33});
+  }
+  if(l.id === "busca"){
+    let s = cil(x,y,.6,38,"#cfd8e0",true);
+    const t = P(x,y,38), top = t[1]-44;
+    s += `<line x1="${t[0]}" y1="${t[1]-6}" x2="${t[0]}" y2="${top}" stroke="${sh("#8a96a3",k)}" stroke-width="2"/>`
+       + `<ellipse cx="${t[0]}" cy="${top}" rx="11" ry="4.5" fill="${sh("#e8eef3",k)}" stroke="${sh("#9fb0bf",k)}"/>`
+       + `<circle class="beacon" cx="${t[0]}" cy="${top-6}" r="3" fill="#3cb6e0"/>`
+       + `<circle class="onda" cx="${t[0]}" cy="${top-6}" r="12" fill="none" stroke="#3cb6e0" stroke-width="2"/>`
+       + `<circle class="onda" style="animation-delay:-1.5s" cx="${t[0]}" cy="${top-6}" r="12" fill="none" stroke="#3cb6e0" stroke-width="2"/>`;
+    return s;
+  }
+  // chaves: cofre dourado
+  const ouro = sh("#e0b94a",k);
+  let s = box(x-.5,y-.5,1,1,30,"#3d4160",{seed:41,glow:"#e0b94a"});
+  const c = P(x,y+.5,15), t = P(x,y,30);
+  s += `<ellipse cx="${c[0]}" cy="${c[1]}" rx="9" ry="9" fill="${ouro}" stroke="${sh("#8a6d1f",k)}" stroke-width="1.5"/><circle cx="${c[0]}" cy="${c[1]}" r="3.2" fill="${sh("#3d4160",k)}"/>`;
+  s += `<g fill="none" stroke="${ouro}" stroke-width="3" stroke-linecap="round"><circle cx="${t[0]-8}" cy="${t[1]-14}" r="5.5"/><line x1="${t[0]-2.5}" y1="${t[1]-14}" x2="${t[0]+13}" y2="${t[1]-14}"/><line x1="${t[0]+9}" y1="${t[1]-14}" x2="${t[0]+9}" y2="${t[1]-9}"/><line x1="${t[0]+13}" y1="${t[1]-14}" x2="${t[0]+13}" y2="${t[1]-9}"/></g>`;
+  return s;
+}
 
 /* ---------- desenho ---------- */
 function cena(){
@@ -271,33 +334,44 @@ function cena(){
   // lugares fixos
   add(ROT.x+ROT.y, cil(ROT.x,ROT.y,ROT.r,26,"#c9d3dd",true), "apr");
   add(GAL.x+GAL.y+(GAL.w+GAL.d)/2, box(GAL.x,GAL.y,GAL.w,GAL.d,30,"#c46f4a",{roof:"#8a3f2a",rh:12}), "custo");
-  add(0, `<g opacity="0"><rect x="${G(-3.5,-2.2)[0]}" y="0" width="1" height="1"/></g>`, null);
+  LUG.forEach(l => add(l.x+l.y+.65, lugar(l), l.id));
   // canais (ou torres comuns nos lugares ainda vazios do anel interno)
   const rotulos = [];
+  const predioCanal = (c, sl, i, w, d) => {
+    const e = CID[c.id] || {}, cor = CORES_CANAL[i%8], obra = !!e.obra, x = sl.x-w/2, y = sl.y-d/2;
+    const h = obra ? 62 : 130 + ((i*37)%70), t = P(sl.x,sl.y,h);
+    const bc = {running:"#3cdc97", waiting:"#f2c14e", error:"#e4572e"}[e.estado] || "#ffffff";
+    let svg = box(x,y,w,d,h,cor,{seed:i+90,glow: obra ? "#f2c14e" : "#fff"});
+    if(obra) svg += `<g stroke="${sh("#f2c14e",K())}" stroke-width="2.2" fill="none"><line x1="${t[0]+10}" y1="${t[1]}" x2="${t[0]+10}" y2="${t[1]-46}"/><line x1="${t[0]-16}" y1="${t[1]-46}" x2="${t[0]+34}" y2="${t[1]-46}"/><line x1="${t[0]-10}" y1="${t[1]-46}" x2="${t[0]-10}" y2="${t[1]-26}" stroke-width="1.2"/></g><rect x="${t[0]-14}" y="${t[1]-27}" width="8" height="5" fill="${sh("#e4572e",K())}"/>`;
+    svg += `<circle class="beacon" style="animation-duration:${e.estado === "running" ? .7 : 1.8}s" cx="${t[0]}" cy="${t[1]-6}" r="3.6" fill="${bc}"/>`;
+    add(sl.x+sl.y+.6, svg, "c:"+c.id);
+    rotulos.push({id:"c:"+c.id, nome:c.name, p:P(sl.x,sl.y,h+(obra?56:16)), cor, dot: e.estado ? bc : null});
+  };
   for(let i=0;i<8;i++){
-    const sl = slots[i], c = CANAIS[i], w = 1.15, d = 1.15, x = sl.x-w/2, y = sl.y-d/2;
-    if(c){
-      const cor = CORES_CANAL[i%8], h = 130 + ((i*37)%70);
-      add(sl.x+sl.y+.6, box(x,y,w,d,h,cor,{seed:i+90,glow:"#fff"}) + `<circle class="beacon" cx="${P(sl.x,sl.y,h)[0]}" cy="${P(sl.x,sl.y,h)[1]-6}" r="3.4" fill="#fff"/>`, "c:"+c.id);
-      rotulos.push({id:"c:"+c.id, nome:c.name, p:P(sl.x,sl.y,h+16), cor});
-    } else {
-      add(sl.x+sl.y+.6, box(x+.1,y+.1,w-.2,d-.2,46+((i*29)%30),CORES_PREDIO[i%5],{seed:i+300}));
-    }
+    const sl = slots[i], c = CANAIS[i];
+    if(c) predioCanal(c, sl, i, 1.15, 1.15);
+    else add(sl.x+sl.y+.6, box(sl.x-.47,sl.y-.47,.95,.95,46+((i*29)%30),CORES_PREDIO[i%5],{seed:i+300}));
   }
   for(let i=8;i<Math.min(slots.length,CANAIS.length);i++){
-    const sl = slots[i], c = CANAIS[i], w = 1.05, d = 1.05, h = 120 + ((i*41)%60), cor = CORES_CANAL[i%8];
+    const sl = slots[i];
     for(let j=itens.length-1;j>=0;j--) if(itens[j].dec && Math.hypot(itens[j].dec[0]-sl.x, itens[j].dec[1]-sl.y) < 1.5) itens.splice(j,1);
-    add(sl.x+sl.y+.6, box(sl.x-w/2,sl.y-d/2,w,d,h,cor,{seed:i+90,glow:"#fff"}) + `<circle class="beacon" cx="${P(sl.x,sl.y,h)[0]}" cy="${P(sl.x,sl.y,h)[1]-6}" r="3.4" fill="#fff"/>`, "c:"+c.id);
-    rotulos.push({id:"c:"+c.id, nome:c.name, p:P(sl.x,sl.y,h+16), cor});
+    predioCanal(CANAIS[i], sl, i, 1.05, 1.05);
   }
   itens.sort((a,b) => a.k-b.k);
   s += itens.map(i => i.svg).join("");
   // rótulos
-  const fixos = [{id:"fila",nome:"Campo",p:P(0,0,16),cor:"#3cdc97"},{id:"apr",nome:"Rotunda",p:P(ROT.x,ROT.y,52),cor:"#f2c14e"},{id:"custo",nome:"Galpão",p:P(GALC.x,GALC.y,58),cor:"#e4572e"}];
+  const fixos = [{id:"fila",nome:"Campo",p:P(0,0,16),cor:"#3cdc97"},{id:"apr",nome:"Rotunda",p:P(ROT.x,ROT.y,52),cor:"#f2c14e"},{id:"custo",nome:"Galpão",p:P(GALC.x,GALC.y,58),cor:"#e4572e"}]
+    .concat(LUG.map(l => {
+      let n = l.nome;
+      if(l.id === "saude" && EST.saude) n += " · " + EST.saude.nota;
+      if(l.id === "amaze" && EST.amaze) n += " · " + EST.amaze.itens.filter(i => i.estado === "estoque").length;
+      return {id:l.id, nome:n, p:P(l.x,l.y,l.alt+16), cor:l.cor};
+    }));
   s += fixos.concat(rotulos).map(l => {
-    const t = esc(l.nome.length>16 ? l.nome.slice(0,15)+"…" : l.nome), w = t.length*7+18;
+    const t = esc(l.nome.length>18 ? l.nome.slice(0,17)+"…" : l.nome), ex = l.dot ? 14 : 0, w = t.length*7+18+ex;
     return `<g pointer-events="none"><rect x="${l.p[0]-w/2}" y="${l.p[1]-17}" width="${w}" height="22" rx="11" fill="#0e1116" opacity=".86" stroke="${l.cor}" stroke-width="1.5"/>`
-         + `<text x="${l.p[0]}" y="${l.p[1]-2}" text-anchor="middle" font-size="12" font-weight="600" fill="#e8ecf0" font-family="system-ui,sans-serif">${t}</text></g>`;
+         + (l.dot ? `<circle cx="${l.p[0]-w/2+13}" cy="${l.p[1]-6}" r="4" fill="${l.dot}"/>` : "")
+         + `<text x="${l.p[0]+ex/2}" y="${l.p[1]-2}" text-anchor="middle" font-size="12" font-weight="600" fill="#e8ecf0" font-family="system-ui,sans-serif">${t}</text></g>`;
   }).join("");
   // campo clicável (camada transparente sobre o gramado)
   s += `<g class="hot${SEL==="fila"?" sel":""}" data-id="fila"><polygon points="${pts([G(-fx,-fy),G(fx,-fy),G(fx,fy),G(-fx,fy)])}" fill="#fff" opacity="0.001"/></g>`;
@@ -308,16 +382,25 @@ function cena(){
 async function api(path, opt={}){
   const r = await fetch(path, {...opt, headers:{...(opt.headers||{}), "x-api-key":KEY}});
   if(r.status === 401) throw new Error("chave inválida");
-  if(!r.ok) throw new Error("erro " + r.status);
+  if(!r.ok){
+    let m = "erro " + r.status;
+    try{ const j = await r.json(); if(j.erro) m = j.erro; else if(typeof j.detail === "string") m = j.detail; }catch(e){}
+    throw new Error(m);
+  }
   return r.json();
 }
 function status(txt, cls){ const e = $("#status"); e.textContent = txt; e.className = "chip " + (cls||""); }
 async function carregar(){
+  CID = {}; EST = {saude:null, amaze:null};
   if(!KEY){ CANAIS = []; status("sem chave"); cena(); return; }
-  try{
-    CANAIS = await api("/channels");
-    status(CANAIS.length + (CANAIS.length===1 ? " canal" : " canais"), "ok");
-  }catch(e){ CANAIS = []; status(e.message, "err"); }
+  try{ CANAIS = await api("/channels"); }
+  catch(e){ CANAIS = []; status(e.message, "err"); cena(); return; }
+  const [ci, sa, am] = await Promise.allSettled([api("/cidade"), api("/saude"), api("/amaze")]);
+  if(ci.status === "fulfilled") (ci.value.canais || []).forEach(c => CID[c.id] = c);
+  if(sa.status === "fulfilled") EST.saude = sa.value;
+  if(am.status === "fulfilled") EST.amaze = am.value;
+  const n = CANAIS.length, cab = Math.min(slots.length, n);
+  status(n + (n===1 ? " canal" : " canais") + (n > cab ? " ("+cab+" na cidade)" : ""), "ok");
   cena();
 }
 const painel = $("#painel");
@@ -335,7 +418,9 @@ async function abrirAlvo(id){
   try{
     if(id.startsWith("c:")){
       const c = CANAIS.find(x => "c:"+x.id === id); if(!c) return fechar();
-      abrir(`<h2>${esc(c.name)}</h2><div class="linhas">${linha("Nicho",c.niche)}${linha("Voz",c.voice)}${linha("Duração",c.minutes+" min")}${linha("Ativo",c.active?"sim":"não")}</div>
+      const e = CID[c.id] || {}, est = {running:"trabalhando",waiting:"esperando",error:"com erro",parado:"parado"}[e.estado] || "—",
+        extra = e.estado ? linha("Estado", est + (e.obra ? " (em obra)" : "")) + linha("Publicados", e.publicados||0) + linha("Inscritos", e.inscritos||0) + linha("Views", e.views||0) : "";
+      abrir(`<h2>${esc(c.name)}</h2><div class="linhas">${linha("Nicho",c.niche)}${linha("Voz",c.voice)}${linha("Duração",c.minutes+" min")}${linha("Ativo",c.active?"sim":"não")}${extra}</div>
         <div class="acoes"><button class="pri" data-a="produzir" data-id="${esc(c.id)}">Produzir vídeo</button><button data-a="fechar">Fechar</button></div>`);
     } else if(id === "fila"){
       const j = await api("/jobs"), cont = {};
@@ -347,6 +432,45 @@ async function abrirAlvo(id){
       const a = await api("/approvals");
       abrir(`<h2>Rotunda · aprovações</h2><div class="linhas">${linha("Pendentes",Array.isArray(a)?a.length:"?")}</div>
         <p>${Array.isArray(a)&&a.length?"Há itens esperando decisão.":"Nada esperando aprovação."}</p><div class="acoes"><button data-a="fechar">Fechar</button></div>`);
+    } else if(id === "pref"){
+      const js = (await api("/jobs")).slice(0,6);
+      if(!js.length){ abrir(`<h2>Prefeitura · auditoria</h2><p>Nenhum vídeo para auditar ainda.</p><div class="acoes"><button data-a="fechar">Fechar</button></div>`); return; }
+      const rs = await Promise.all(js.map(j => api("/prefeitura/"+encodeURIComponent(j.id)).catch(() => null)));
+      const cor = {liberado:"#3cdc97",reparar:"#f2c14e",barrado:"#e4572e"};
+      let h = `<h2>Prefeitura · auditoria</h2><div class="linhas">`;
+      js.forEach((j,i) => { const r = rs[i];
+        h += `<div><span>${esc(j.id.slice(0,6))} · ${esc(j.stage||j.status)}</span>${r ? `<span class="pill" style="color:${cor[r.veredito]||"inherit"}">${esc(r.veredito)}</span>` : "<b>?</b>"}</div>`; });
+      h += `</div>`;
+      rs.forEach(r => (r ? r.achados : []).slice(0,3).forEach(a => {
+        h += `<div class="ach"><b>${esc(a.codigo)}</b> · ${esc(a.gravidade)}<br>${esc(a.descricao)}<div class="acoes"><button data-a="reparar" data-id="${esc(a.id)}">Reparar</button><button data-a="ignorar" data-id="${esc(a.id)}">Ignorar</button></div></div>`; }));
+      abrir(h + `<div class="acoes"><button data-a="fechar">Fechar</button></div>`);
+    } else if(id === "saude"){
+      const [sa, se] = await Promise.all([api("/saude"), api("/saude/serie").catch(() => [])]);
+      EST.saude = sa;
+      const cor = {ok:"#3cdc97",atencao:"#f2c14e",critico:"#e4572e"}[sa.nivel] || "#9aa5b1";
+      const nome = id => (CANAIS.find(c => c.id === id) || {}).name || id;
+      let spark = "";
+      if(se.length > 1){ const W = 300, H = 44, pt = se.map((d,i) => (i/(se.length-1)*W).toFixed(1)+","+(H-4-d.nota/100*(H-8)).toFixed(1)).join(" ");
+        spark = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="44" role="img" aria-label="Nota dos últimos dias"><polyline points="${pt}" fill="none" stroke="${cor}" stroke-width="2.5" stroke-linejoin="round"/></svg>`; }
+      abrir(`<h2>Posto de Saúde</h2><div class="nota" style="color:${cor}">${sa.nota}<span style="font-size:14px;color:var(--txt2)"> / 100 · ${esc(sa.nivel)}</span></div>${spark}
+        <div class="linhas">${linha("Falhas",sa.falhas)}${(sa.alertas||[]).map(a => linha("Alerta", (a.tipo||"?") + (a.canal ? " · "+nome(a.canal) : ""))).join("")}${(sa.canais||[]).map(c => linha(nome(c.canal), c.taxa+"% postado · "+c.estoque+" em estoque")).join("")}</div>
+        <div class="acoes"><button data-a="fechar">Fechar</button></div>`);
+      cena();
+    } else if(id === "amaze"){
+      const a = await api("/amaze"); EST.amaze = a;
+      const cont = {}; a.itens.forEach(i => cont[i.estado] = (cont[i.estado]||0)+1);
+      abrir(`<h2>Amaze · estoque</h2><div class="linhas">${linha("Vídeos prontos",a.itens.length)}${Object.entries(cont).map(([k,v]) => linha(k,v)).join("")}${linha("Parados há 14+ dias",a.parados)}</div>
+        ${a.itens.slice(0,4).map(i => `<p>${esc(i.canal)} · ${esc((i.meta&&i.meta.title)||"sem título")} · ${i.dias}d${i.falta.length ? " · falta "+esc(i.falta.join(", ")) : ""}</p>`).join("")}
+        <div class="acoes"><button data-a="fechar">Fechar</button></div>`);
+      cena();
+    } else if(id === "busca"){
+      abrir(`<h2>Torre de Busca</h2><p>Procure canais novos em alta no YouTube.</p><div class="busca"><input id="qBusca" placeholder="ex.: histórias de terror" aria-label="Buscar canais"><button class="pri" data-a="buscar">Buscar</button></div><div id="saiBusca"></div><div class="acoes"><button data-a="fechar">Fechar</button></div>`);
+      $("#qBusca").focus();
+    } else if(id === "chaves"){
+      const [ks, mc] = await Promise.allSettled([api("/yt/keys"), api("/mcp/estado")]);
+      const k = ks.status === "fulfilled" ? ks.value : [];
+      abrir(`<h2>Cofre · chaves</h2><div class="linhas">${k.length ? k.map(x => linha(x.nome, (x.ativa ? (x.cooldown ? "descansando" : "ativa") : "desligada")+" · uso "+x.usado)).join("") : linha("Chaves do YouTube","nenhuma")}${mc.status === "fulfilled" ? linha("Acessos MCP", mc.value.tokens.filter(t => t.ativo).length+" ativos") + linha("MCP escrita", mc.value.escrita ? "ligada" : "desligada") : ""}</div>
+        <p>Para adicionar uma chave nova, use o painel <b>/docs</b>.</p><div class="acoes"><button data-a="fechar">Fechar</button></div>`);
     } else if(id === "custo"){
       const c = await api("/custos");
       abrir(`<h2>Galpão · custos</h2><div class="linhas">${linha("Gasto hoje","US$ "+c.total_usd)}${linha("Teto diário","US$ "+c.teto_usd)}${linha("Cota usada",c.quota.usado+" / "+c.quota.limite)}</div>
@@ -358,6 +482,16 @@ painel.addEventListener("click", async ev => {
   const b = ev.target.closest("button"); if(!b) return;
   if(b.dataset.a === "fechar") fechar();
   else if(b.dataset.a === "chave") $("#bChave").click();
+  else if(b.dataset.a === "buscar") buscar();
+  else if(b.dataset.a === "reparar" || b.dataset.a === "ignorar"){
+    const rep = b.dataset.a === "reparar";
+    if(rep && !confirm("Mandar refazer esta parte do vídeo? Pode gastar créditos das IAs.")) return;
+    b.disabled = true;
+    try{
+      await api("/achados/"+encodeURIComponent(b.dataset.id)+"/"+b.dataset.a+(rep ? "" : "?nota=ignorado%20no%20painel"), {method:"POST"});
+      abrirAlvo("pref");
+    }catch(e){ abrir(`<h2>Erro</h2><p>${esc(e.message)}</p><div class="acoes"><button data-a="fechar">Fechar</button></div>`); }
+  }
   else if(b.dataset.a === "produzir"){
     if(!confirm("Criar um vídeo para este canal? Isso gasta créditos das IAs.")) return;
     b.disabled = true;
@@ -367,6 +501,18 @@ painel.addEventListener("click", async ev => {
     }catch(e){ abrir(`<h2>Erro</h2><p>${esc(e.message)}</p><div class="acoes"><button data-a="fechar">Fechar</button></div>`); }
   }
 });
+async function buscar(){
+  const q = $("#qBusca").value.trim(), sai = $("#saiBusca"); if(!q) return;
+  sai.innerHTML = "<p>Buscando…</p>";
+  try{
+    const r = await api("/busca?q="+encodeURIComponent(q)+"&tipo=canal"), it = (r.itens || []).slice(0,6);
+    sai.innerHTML = it.length ? it.map(c => {
+      const ok = String(c.url||"").startsWith("https://www.youtube.com/"), nm = esc(c.nome);
+      return `<div class="res">${ok ? `<a href="${esc(c.url)}" target="_blank" rel="noopener noreferrer">${nm}</a>` : `<b>${nm}</b>`} · ${c.inscritos} inscritos · ${c.vpd} views/dia · ${esc(c.monet||"")} · nota ${c.score}</div>`;
+    }).join("") : "<p>Nada encontrado.</p>";
+  }catch(e){ sai.innerHTML = `<p>${esc(e.message)}</p>`; }
+}
+painel.addEventListener("keydown", ev => { if(ev.key === "Enter" && ev.target.id === "qBusca") buscar(); });
 $("#cena").addEventListener("click", ev => {
   const h = ev.target.closest(".hot");
   if(h) abrirAlvo(h.dataset.id); else if(painel.classList.contains("on")) fechar();

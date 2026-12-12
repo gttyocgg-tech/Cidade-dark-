@@ -380,7 +380,7 @@ def comparar(ordenar: str = "taxa"):
 @router.get("/yt/keys")
 def chaves():
     with db.conn() as c:
-        return [{"id": r["id"], "nome": r["nome"], "usado": r["usado"], "ativa": bool(r["ativa"]),
+        return [{"id": r["id"], "nome": r["nome"], "usado": r["usado"], "ativa": bool(r["ativo"]),
                  "cooldown": r["cool_ate"] > time.time()}
                 for r in c.execute("SELECT * FROM yt_keys")]
 
