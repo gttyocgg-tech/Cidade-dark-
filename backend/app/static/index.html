@@ -529,7 +529,8 @@ async function abrirAlvo(id){
         <div id="kErro" role="alert" style="color:var(--acento);font-size:13px"></div>
         <p style="margin:14px 0 4px">Chaves de IA (texto, imagem, pesquisa)</p>
         <div class="linhas">${ia.map(x => `<div><span>${esc(x.rotulo)} · ${x.origem === "cofre" ? "no cofre" : x.origem === "railway" ? "no Railway" : "falta"}</span>${x.origem === "cofre" ? `<button data-a="limpasegredo" data-n="${esc(x.nome)}" style="min-height:30px;padding:2px 10px;font-size:12px">Remover</button>` : ""}</div>`).join("")}</div>
-        <div class="busca"><select id="sNome" aria-label="Qual chave">${ia.map(x => `<option value="${esc(x.nome)}">${esc(x.rotulo)}</option>`).join("")}</select></div>
+        <div class="busca"><select id="sNome" aria-label="Qual chave">${ia.map(x => `<option value="${esc(x.nome)}">${esc(x.rotulo)}</option>`).join("")}<option value="__outra">➕ Personalizada (digitar o nome)</option></select></div>
+        <div class="busca" id="sOutroBox" hidden><input id="sOutro" placeholder="nome da chave (ex.: ELEVENLABS_API_KEY)" maxlength="51" aria-label="Nome da chave personalizada" autocomplete="off" autocapitalize="characters"></div>
         <div class="busca"><input id="sValor" type="password" placeholder="cole a chave aqui" aria-label="Valor da chave" autocomplete="off"><button class="pri" data-a="addsegredo">Salvar</button></div>
         <div id="sErro" role="alert" style="color:var(--acento);font-size:13px"></div>
         <p style="margin:14px 0 4px">Outra IA: um serviço com vários modelos juntos (ex.: OpenRouter)</p>
@@ -568,7 +569,7 @@ painel.addEventListener("click", async ev => {
       else if(ac === "limpasegredo") await api("/segredos/"+encodeURIComponent(b.dataset.n), {method:"DELETE"});
       else if(ac === "limpacustom") await api("/ia/custom", {method:"DELETE"});
       else if(ac === "addcustom") await api("/ia/custom", {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify({url:$("#cUrl").value, modelo:$("#cModelo").value, chave:$("#cChave").value})});
-      else if(ac === "addsegredo") await api("/segredos", {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify({nome:$("#sNome").value, valor:$("#sValor").value})});
+      else if(ac === "addsegredo") await api("/segredos", {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify({nome:$("#sNome").value === "__outra" ? $("#sOutro").value : $("#sNome").value, valor:$("#sValor").value})});
       else {
         await api("/yt/keys", {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify({nome:$("#kNome").value, chave:$("#kChave").value})});
       }
@@ -650,6 +651,9 @@ $("#fNovo").addEventListener("submit", async ev => {
     abrir(`<h2>Canal criado</h2><p><b>${esc(nome)}</b> ganhou um prédio na cidade (em obra). A conta do YouTube ainda não está ligada a ele.${aviso}</p><div class="acoes"><button class="pri" data-a="fechar">Ok</button></div>`);
   }catch(e){ $("#nErro").textContent = e.message; }
   finally{ ok.disabled = false; ok.textContent = "Criar canal"; }
+});
+painel.addEventListener("change", ev => {
+  if(ev.target.id === "sNome"){ $("#sOutroBox").hidden = ev.target.value !== "__outra"; if(ev.target.value === "__outra") $("#sOutro").focus(); }
 });
 const dlg = $("#dlg");
 $("#bChave").onclick = () => { $("#iChave").value = ""; dlg.showModal(); $("#iChave").focus(); };

@@ -390,7 +390,10 @@ def segredos_estado():
 @router.post("/segredos")
 def segredos_salvar(d: SegredoIn):
     v = d.valor.strip()
-    if d.nome not in segredos.NOMES or len(v) < 6 or len(v) > 500 or any(ch.isspace() for ch in v):
+    d.nome = d.nome.strip().upper().replace(" ", "_").replace("-", "_")
+    if not segredos.nome_ok(d.nome) or d.nome in segredos.CUSTOM:
+        raise HTTPException(400, "nome inválido: use letras e _ e termine em KEY, TOKEN, SECRET, ID ou ACC")
+    if len(v) < 6 or len(v) > 500 or any(ch.isspace() for ch in v):
         raise HTTPException(400, "escolha a chave e cole o valor completo, sem espacos")
     segredos.salvar(d.nome, v)
     return {"ok": True}
@@ -427,7 +430,7 @@ def ia_custom_apagar():
 
 @router.delete("/segredos/{nome}")
 def segredos_apagar(nome: str):
-    if nome not in segredos.NOMES:
+    if not segredos.nome_ok(nome) or nome in segredos.CUSTOM:
         raise HTTPException(404, "chave desconhecida")
     segredos.apagar(nome)
     return {"ok": True}
