@@ -2,7 +2,7 @@ import os, secrets, time, uuid, webbrowser
 from fastapi import FastAPI, Header, HTTPException, UploadFile, File, Form
 from fastapi.responses import JSONResponse, FileResponse
 from pydantic import BaseModel
-from . import main_update, db, office, midia, experimento, ritmo, clima, oauth_local
+from . import agenda, main_update, db, office, midia, experimento, ritmo, clima, oauth_local
 
 app = FastAPI(title="Fabrica",
               docs_url=None if os.getenv("OCULTAR_DOCS") == "1" else "/docs",
@@ -23,6 +23,7 @@ def boot():
     db.migrate()
     office.seed()
     main_update.iniciar()
+    agenda.iniciar()
     with db.conn() as c:
         c.execute("UPDATE jobs SET status='queued' WHERE status='running'")
 
