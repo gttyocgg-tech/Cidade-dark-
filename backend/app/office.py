@@ -1,4 +1,4 @@
-import asyncio, json, os, threading, time, uuid
+import asyncio, json, os, shutil, threading, time, uuid
 from . import (db, pipeline, yt, gerador, midia, experimento, hooks, repeticao,
                pesquisa, checagem, ritmo, notificar)
 
@@ -75,35 +75,31 @@ def review(job_id, script, canal):
     return score, d.get("feedback", "")
 
 def publish(job_id, ch, work):
-    if os.getenv("MODO_SECO") == "1":
-        with db.conn() as c:
-            c.execute("UPDATE jobs SET status='done',progress=100,stage='seco',"
-                      "video_id='seco' WHERE id=?", (job_id,))
-        return
+    dest = os.path.join(os.getenv("MEDIA_DIR", "media"), "pronto", ch["id"],
+                        uuid.uuid4().hex[:10])
+    os.makedirs(dest, exist_ok=True)
+    for nome in ("video.mp4", "thumb.jpg", "sub.srt", "meta.json"):
+        origem = os.path.join(work, nome)
+        if os.path.exists(origem):
+            shutil.copy2(origem, os.path.join(dest, nome))
     meta = json.load(open(os.path.join(work, "meta.json"), encoding="utf-8"))
-    if not db.quota_take(2200, ch["projeto"] if "projeto" in ch.keys() else 1):
-        raise RuntimeError("quota insuficiente")
-    vid = yt.upload(ch, os.path.join(work, "video.mp4"), meta["title"], meta["desc"],
-                    meta["tags"])
+    pid = os.path.basename(dest)
     with db.conn() as c:
-        c.execute("UPDATE jobs SET video_id=? WHERE id=?", (vid, job_id))
-    passos = [("capa", lambda: yt.thumb(ch, vid, os.path.join(work, "thumb.jpg"))),
-              ("legenda", lambda: yt.legenda(ch, vid, os.path.join(work, "sub.srt"))),
-              ("playlist", lambda: yt.playlist_add(ch, vid)),
-              ("comentario", lambda: yt.comentar(ch, vid, meta.get("comentario", "")))]
-    for nome, fn in passos:
-        try:
-            fn()
-        except Exception as e:
-            db.log(job_id, f"{nome} falhou: {str(e)[:120]}")
-    with db.conn() as c:
-        c.execute("UPDATE jobs SET status='done',progress=100,stage='publicado' WHERE id=?",
+        c.execute("INSERT INTO pronto(id,job_id,channel_id,arquivo,thumb,meta,ts)"
+                  " VALUES(?,?,?,?,?,?,?)",
+                  (pid, job_id, ch["id"], os.path.join(dest, "video.mp4"),
+                   os.path.join(dest, "thumb.jpg"), json.dumps(meta, ensure_ascii=False),
+                   time.time()))
+        pref = c.execute("SELECT auto,privacidade FROM prefs WHERE channel_id=?",
+                         (ch["id"],)).fetchone()
+        c.execute("UPDATE jobs SET status='done',progress=100,stage='estoque' WHERE id=?",
                   (job_id,))
-    ritmo.marcar_publicado()
-    memory_add(ch["id"], f"funcionou: {meta['title'][:60]}", 3)
-    if os.getenv("LIMPAR_WORK") == "1":
-        import shutil
-        shutil.rmtree(work, ignore_errors=True)
+    if pref and pref["auto"]:
+        try:
+            from .main_update import postar
+            postar(pid, ch["id"], pref["privacidade"], None)
+        except Exception as e:
+            db.log(job_id, f"auto falhou: {e}")
 
 def run(job_id):
     with db.conn() as c:

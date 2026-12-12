@@ -54,3 +54,8 @@ def playlist_add(ch, vid):
 def comentar(ch, vid, texto):
     _svc(ch).commentThreads().insert(part="snippet", body={"snippet": {
         "videoId": vid, "topLevelComment": {"snippet": {"textOriginal": texto}}}}).execute()
+
+
+def status(ch, vid, privacidade):
+    _svc(ch).videos().update(part="status", body={"id": vid, "status": {
+        "privacyStatus": privacidade, "selfDeclaredMadeForKids": False}}).execute()

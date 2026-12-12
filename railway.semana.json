@@ -1,0 +1,5 @@
+{
+  "build": { "builder": "DOCKERFILE", "dockerfilePath": "Dockerfile" },
+  "deploy": { "startCommand": "python tools/semana.py", "cronSchedule": "0 5 * * 1",
+              "restartPolicyType": "NEVER" }
+}
