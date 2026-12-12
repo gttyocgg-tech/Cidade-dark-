@@ -12,14 +12,14 @@ NOMES = {
     "TAVILY_KEY": "Pesquisa · Tavily",
 }
 CUSTOM = ("CUSTOM_LLM_URL", "CUSTOM_LLM_MODEL", "CUSTOM_LLM_KEY")
-_SUF = ("KEY", "TOKEN", "SECRET", "ID", "ACC")
-_PROIBIDO = {"API_KEY", "FERNET_KEY", "MCP_TOKEN", "SECRET_KEY"}
-
 def nome_ok(n):
-    """Nome livre digitado pelo dono: MAIUSCULAS_COM_UNDERLINE terminando em KEY/TOKEN/SECRET/ID/ACC."""
-    return (n in NOMES or n in CUSTOM or
-            (bool(re.fullmatch(r"[A-Z][A-Z0-9_]{2,50}", n)) and n not in _PROIBIDO
-             and n.rsplit("_", 1)[-1] in _SUF))
+    """Nome livre digitado pelo dono (letras, numeros e _). Os personalizados vao para o
+    ambiente com prefixo CK_, para nunca colidir com variaveis do sistema."""
+    return (n in NOMES or n in CUSTOM or bool(re.fullmatch(r"[A-Z][A-Z0-9_]{1,50}", n)))
+
+def envkey(n):
+    return n if (n in NOMES or n in CUSTOM) else "CK_" + n
+
 _orig = {}
 
 def _tabela():
@@ -32,8 +32,9 @@ def carregar():
         for r in c.execute("SELECT nome,valor_enc FROM segredos"):
             if nome_ok(r["nome"]):
                 try:
-                    _orig.setdefault(r["nome"], os.environ.get(r["nome"]))
-                    os.environ[r["nome"]] = decrypt(r["valor_enc"])
+                    k = envkey(r["nome"])
+                    _orig.setdefault(k, os.environ.get(k))
+                    os.environ[k] = decrypt(r["valor_enc"])
                 except Exception:
                     pass
 
@@ -51,16 +52,18 @@ def estado():
 
 def salvar(nome, valor):
     _tabela()
-    _orig.setdefault(nome, os.environ.get(nome))
+    k = envkey(nome)
+    _orig.setdefault(k, os.environ.get(k))
     with db.conn() as c:
         c.execute("INSERT OR REPLACE INTO segredos(nome,valor_enc,ts) VALUES(?,?,?)",
                   (nome, encrypt(valor), time.time()))
-    os.environ[nome] = valor
+    os.environ[k] = valor
 
 def apagar(nome):
     _tabela()
     with db.conn() as c:
         c.execute("DELETE FROM segredos WHERE nome=?", (nome,))
-    antigo = _orig.pop(nome, None)
-    if antigo: os.environ[nome] = antigo
-    else: os.environ.pop(nome, None)
+    k = envkey(nome)
+    antigo = _orig.pop(k, None)
+    if antigo: os.environ[k] = antigo
+    else: os.environ.pop(k, None)

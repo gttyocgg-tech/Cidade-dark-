@@ -530,7 +530,7 @@ async function abrirAlvo(id){
         <p style="margin:14px 0 4px">Chaves de IA (texto, imagem, pesquisa)</p>
         <div class="linhas">${ia.map(x => `<div><span>${esc(x.rotulo)} · ${x.origem === "cofre" ? "no cofre" : x.origem === "railway" ? "no Railway" : "falta"}</span>${x.origem === "cofre" ? `<button data-a="limpasegredo" data-n="${esc(x.nome)}" style="min-height:30px;padding:2px 10px;font-size:12px">Remover</button>` : ""}</div>`).join("")}</div>
         <div class="busca"><select id="sNome" aria-label="Qual chave">${ia.map(x => `<option value="${esc(x.nome)}">${esc(x.rotulo)}</option>`).join("")}<option value="__outra">➕ Personalizada (digitar o nome)</option></select></div>
-        <div class="busca" id="sOutroBox" hidden><input id="sOutro" placeholder="nome da chave (ex.: ELEVENLABS_API_KEY)" maxlength="51" aria-label="Nome da chave personalizada" autocomplete="off" autocapitalize="characters"></div>
+        <div class="busca" id="sOutroBox" hidden><input id="sOutro" placeholder="nome da chave (ex.: Replicate)" maxlength="51" aria-label="Nome da chave personalizada" autocomplete="off" autocapitalize="characters"></div>
         <div class="busca"><input id="sValor" type="password" placeholder="cole a chave aqui" aria-label="Valor da chave" autocomplete="off"><button class="pri" data-a="addsegredo">Salvar</button></div>
         <div id="sErro" role="alert" style="color:var(--acento);font-size:13px"></div>
         <p style="margin:14px 0 4px">Outra IA: um serviço com vários modelos juntos (ex.: OpenRouter)</p>

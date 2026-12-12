@@ -390,9 +390,11 @@ def segredos_estado():
 @router.post("/segredos")
 def segredos_salvar(d: SegredoIn):
     v = d.valor.strip()
-    d.nome = d.nome.strip().upper().replace(" ", "_").replace("-", "_")
+    import re, unicodedata
+    n = unicodedata.normalize("NFKD", d.nome).encode("ascii", "ignore").decode()
+    d.nome = re.sub(r"[^A-Z0-9]+", "_", n.upper()).strip("_")
     if not segredos.nome_ok(d.nome) or d.nome in segredos.CUSTOM:
-        raise HTTPException(400, "nome inválido: use letras e _ e termine em KEY, TOKEN, SECRET, ID ou ACC")
+        raise HTTPException(400, "digite um nome para a chave (letras e números)")
     if len(v) < 6 or len(v) > 500 or any(ch.isspace() for ch in v):
         raise HTTPException(400, "escolha a chave e cole o valor completo, sem espacos")
     segredos.salvar(d.nome, v)
