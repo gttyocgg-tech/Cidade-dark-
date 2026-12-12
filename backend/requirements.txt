@@ -8,7 +8,7 @@ google-auth==2.37.0
 google-auth-oauthlib==1.2.1
 python-multipart==0.0.20
 Pillow==11.0.0
-yt-dlp==2026.11.24
+yt-dlp
 ddgs==9.0.0
 websocket-client==1.8.0
 mcp==1.2.0
