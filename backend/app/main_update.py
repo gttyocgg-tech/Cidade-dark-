@@ -91,7 +91,8 @@ def amaze(canal: str | None = None):
         i["falta"] = falta
         i["dias"] = int((time.time() - (i["ts"] or 0)) / 86400)
     itens.sort(key=lambda x: (-x["dias"], -x["ts"]))
-    return {"itens": itens, "prefs": prefs, "parados": sum(1 for i in itens if i["dias"] >= 14)}
+    return {"itens": itens, "prefs": prefs, "parados": sum(1 for i in itens if i["dias"] >= 14),
+            "ferias": db.kv("ferias") == "1"}
 
 @router.get("/amaze/contas")
 def contas():
@@ -384,8 +385,15 @@ def chaves():
                  "cooldown": r["cool_ate"] > time.time()}
                 for r in c.execute("SELECT * FROM yt_keys")]
 
+class ChaveIn(BaseModel):
+    nome: str
+    chave: str
+
 @router.post("/yt/keys")
-def nova_chave(nome: str, chave: str):
+def nova_chave(d: ChaveIn):
+    nome, chave = d.nome.strip(), d.chave.strip()
+    if not nome or len(nome) > 60 or len(chave) < 10:
+        raise HTTPException(400, "informe um nome e a chave completa")
     with db.conn() as c:
         c.execute("INSERT INTO yt_keys(id,nome,key_enc,dia) VALUES(?,?,?,?)",
                   (uuid.uuid4().hex[:8], nome, encrypt(chave), time.strftime("%Y-%m-%d")))

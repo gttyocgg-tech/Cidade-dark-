@@ -75,6 +75,7 @@ dialog .acoes{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
 .dica{position:absolute;left:0;right:0;bottom:calc(8px + env(safe-area-inset-bottom));text-align:center;
   font-size:12px;color:rgba(14,17,22,.75);pointer-events:none}
 body.noite .dica{color:rgba(232,236,240,.6)}
+[hidden]{display:none!important}
 .onda{animation:onda 3s ease-out infinite;transform-box:fill-box;transform-origin:center}
 @keyframes onda{from{transform:scale(.3);opacity:.9}to{transform:scale(1.7);opacity:0}}
 #painel{max-height:64vh;overflow:auto}
@@ -93,6 +94,7 @@ body.noite .dica{color:rgba(232,236,240,.6)}
 <header>
   <h1>Cidade Dark</h1>
   <span class="chip" id="status">sem chave</span>
+  <span class="chip" id="chipExp" hidden>🧪 experimento</span>
   <span class="sp"></span>
   <button id="bNovo" type="button" aria-label="Criar novo canal">＋<span class="tx"> Novo canal</span></button>
   <button id="bChave" type="button" aria-label="Conectar com a chave">🔑<span class="tx"> Conectar</span></button>
@@ -140,6 +142,16 @@ body.noite .dica{color:rgba(232,236,240,.6)}
 "use strict";
 /* ---------- estado ---------- */
 let KEY = "", NIGHT = false, CANAIS = [], SEL = null, CID = {}, EST = {saude:null, amaze:null};
+const ESTACOES = {
+  verao:{nome:"verão", arv:["#2f8f3a","#4cb34f"], gr:["#8fd06a","#5fae4a"]},
+  outono:{nome:"outono", arv:["#c9742a","#e0a030"], gr:["#b9c872","#93ab52"]},
+  inverno:{nome:"inverno", arv:["#7d9170","#a3b394"], gr:["#b4c99a","#8aa874"]},
+  primavera:{nome:"primavera", arv:["#3fa04a","#f2a5c4"], gr:["#9bdd7c","#66bf5a"]},
+};
+const mesAtual = () => new Date().getMonth() + 1;
+const estDoMes = m => (m === 12 || m <= 2) ? "verao" : m <= 5 ? "outono" : m <= 8 ? "inverno" : "primavera";
+let VIVA = {mes:mesAtual(), experimento:false, limpeza_ts:0};
+const EA = () => ESTACOES[estDoMes(VIVA.mes)];
 const $ = s => document.querySelector(s);
 const guarda = {
   get(k){ try{ return localStorage.getItem(k) || ""; }catch(e){ return ""; } },
@@ -204,8 +216,8 @@ function cil(cx,cy,r,h,c,domo){
 function arvore(x,y,s=1){
   const k = K(), b = P(x,y,0), t = P(x,y,9*s);
   return `<rect x="${b[0]-1.4}" y="${t[1]}" width="2.8" height="${b[1]-t[1]}" fill="${sh("#6b4a2f",k)}"/>`
-       + `<circle cx="${t[0]}" cy="${t[1]-6*s}" r="${8.5*s}" fill="${sh("#2f8f3a",k)}"/>`
-       + `<circle cx="${t[0]-3*s}" cy="${t[1]-9*s}" r="${5*s}" fill="${sh("#4cb34f",k)}"/>`;
+       + `<circle cx="${t[0]}" cy="${t[1]-6*s}" r="${8.5*s}" fill="${sh(EA().arv[0],k)}"/>`
+       + `<circle cx="${t[0]-3*s}" cy="${t[1]-9*s}" r="${5*s}" fill="${sh(EA().arv[1],k)}"/>`;
 }
 const anel = (r,n=96) => Array.from({length:n+1}, (_,i) => P(r*Math.cos(i/n*6.2832), r*Math.sin(i/n*6.2832)));
 
@@ -315,7 +327,7 @@ function lugar(l){
 function cena(){
   const k = K(), sv = $("#cena"), itens = [];
   let s = `<defs>
-    <radialGradient id="gr" cx="50%" cy="45%" r="60%"><stop offset="0" stop-color="${sh("#8fd06a",k)}"/><stop offset="1" stop-color="${sh("#5fae4a",k)}"/></radialGradient>
+    <radialGradient id="gr" cx="50%" cy="45%" r="60%"><stop offset="0" stop-color="${sh(EA().gr[0],k)}"/><stop offset="1" stop-color="${sh(EA().gr[1],k)}"/></radialGradient>
     <linearGradient id="lado" x1="0" x2="1"><stop offset="0" stop-color="${sh("#8aa5bd",k)}"/><stop offset=".5" stop-color="${sh("#6a86a0",k)}"/><stop offset="1" stop-color="${sh("#4b6580",k)}"/></linearGradient>
     <filter id="bl"><feGaussianBlur stdDeviation="9"/></filter><filter id="bl2"><feGaussianBlur stdDeviation="2.5"/></filter>
   </defs>`;
@@ -349,6 +361,10 @@ function cena(){
   const cam = "M" + anel(RING).map(p => p[0].toFixed(1)+","+p[1].toFixed(1)).join(" L");
   const carros = [["#e4572e",26,0],["#f2c14e",26,-9],["#3cb6e0",34,-4],["#f4f4f4",34,-21],["#8d6ee0",30,-14]];
   carros.forEach((c,i) => s += `<circle r="3.6" fill="${c[0]}" stroke="#0008" stroke-width=".8"><animateMotion dur="${c[1]}s" begin="${c[2]}s" repeatCount="indefinite" ${i%2?'keyPoints="1;0" keyTimes="0;1" calcMode="linear"':""} path="${cam}"/></circle>`);
+
+  if(VIVA.limpeza_ts && Date.now()/1000 - VIVA.limpeza_ts < 86400)
+    s += `<g><rect x="-8" y="-4" width="16" height="8" rx="2" fill="${sh("#f4f4f4",k)}" stroke="#0008" stroke-width=".8"/><rect x="3" y="-3" width="5" height="6" fill="${sh("#3cb6e0",k)}"/><circle class="beacon" cx="-3" cy="-6.5" r="2.3" fill="#f2a03c"/><animateMotion dur="42s" repeatCount="indefinite" path="${cam}"/></g>`;
+  const dz = $("#dica"); if(dz) dz.textContent = "Toque nos prédios · " + EA().nome;
 
   // objetos ordenados por profundidade
   const add = (kx,svg,id,extra="",dec) => itens.push({dec, k:kx, svg: id ? `<g class="hot${SEL===id?" sel":""}" data-id="${esc(id)}" ${extra}>${svg}</g>` : svg});
@@ -414,12 +430,17 @@ async function api(path, opt={}){
 }
 function status(txt, cls){ const e = $("#status"); e.textContent = txt; e.className = "chip " + (cls||""); }
 async function carregar(){
-  CID = {}; EST = {saude:null, amaze:null};
+  CID = {}; EST = {saude:null, amaze:null}; VIVA = {mes:mesAtual(), experimento:false, limpeza_ts:0};
+  $("#chipExp").hidden = true;
   if(!KEY){ CANAIS = []; status("sem chave"); cena(); return; }
   try{ CANAIS = await api("/channels"); }
   catch(e){ CANAIS = []; status(e.message, "err"); cena(); return; }
   const [ci, sa, am] = await Promise.allSettled([api("/cidade"), api("/saude"), api("/amaze")]);
-  if(ci.status === "fulfilled") (ci.value.canais || []).forEach(c => CID[c.id] = c);
+  if(ci.status === "fulfilled"){
+    (ci.value.canais || []).forEach(c => CID[c.id] = c);
+    VIVA = {mes: ci.value.mes || mesAtual(), experimento: !!ci.value.experimento, limpeza_ts: ci.value.limpeza_ts || 0};
+    $("#chipExp").hidden = !VIVA.experimento;
+  }
   if(sa.status === "fulfilled") EST.saude = sa.value;
   if(am.status === "fulfilled") EST.amaze = am.value;
   const n = CANAIS.length, cab = Math.min(slots.length, n);
@@ -482,9 +503,11 @@ async function abrirAlvo(id){
     } else if(id === "amaze"){
       const a = await api("/amaze"); EST.amaze = a;
       const cont = {}; a.itens.forEach(i => cont[i.estado] = (cont[i.estado]||0)+1);
-      abrir(`<h2>Amaze · estoque</h2><div class="linhas">${linha("Vídeos prontos",a.itens.length)}${Object.entries(cont).map(([k,v]) => linha(k,v)).join("")}${linha("Parados há 14+ dias",a.parados)}</div>
-        ${a.itens.slice(0,4).map(i => `<p>${esc(i.canal)} · ${esc((i.meta&&i.meta.title)||"sem título")} · ${i.dias}d${i.falta.length ? " · falta "+esc(i.falta.join(", ")) : ""}</p>`).join("")}
-        <div class="acoes"><button data-a="fechar">Fechar</button></div>`);
+      const item = i => `<div class="ach"><b>${esc(i.canal)}</b> · ${esc((i.meta&&i.meta.title)||"sem título")} · ${i.dias}d${i.falta.length ? " · falta "+esc(i.falta.join(", ")) : ""}`
+        + (i.estado === "estoque" ? `<div class="acoes"><button data-a="postar" data-id="${esc(i.id)}">Postar (privado)</button><button data-a="descartar" data-id="${esc(i.id)}">Descartar</button></div>` : `<div style="color:var(--txt2)">${esc(i.estado)}</div>`) + `</div>`;
+      abrir(`<h2>Amaze · estoque</h2><div class="linhas">${linha("Vídeos prontos",a.itens.length)}${Object.entries(cont).map(([k,v]) => linha(k,v)).join("")}${linha("Parados há 14+ dias",a.parados)}${linha("Modo férias",a.ferias ? "ligado" : "desligado")}</div>
+        ${a.itens.slice(0,5).map(item).join("")}
+        <div class="acoes"><button data-a="ferias" data-on="${a.ferias ? 0 : 1}">${a.ferias ? "Sair das férias" : "Modo férias"}</button><button data-a="fechar">Fechar</button></div>`);
       cena();
     } else if(id === "busca"){
       abrir(`<h2>Torre de Busca</h2><p>Procure canais novos em alta no YouTube.</p><div class="busca"><input id="qBusca" placeholder="ex.: histórias de terror" aria-label="Buscar canais"><button class="pri" data-a="buscar">Buscar</button></div><div id="saiBusca"></div><div class="acoes"><button data-a="fechar">Fechar</button></div>`);
@@ -492,11 +515,14 @@ async function abrirAlvo(id){
     } else if(id === "chaves"){
       const [ks, mc] = await Promise.allSettled([api("/yt/keys"), api("/mcp/estado")]);
       const k = ks.status === "fulfilled" ? ks.value : [];
-      abrir(`<h2>Cofre · chaves</h2><div class="linhas">${k.length ? k.map(x => linha(x.nome, (x.ativa ? (x.cooldown ? "descansando" : "ativa") : "desligada")+" · uso "+x.usado)).join("") : linha("Chaves do YouTube","nenhuma")}${mc.status === "fulfilled" ? linha("Acessos MCP", mc.value.tokens.filter(t => t.ativo).length+" ativos") + linha("MCP escrita", mc.value.escrita ? "ligada" : "desligada") : ""}</div>
-        <p>Para adicionar uma chave nova, use o painel <b>/docs</b>.</p><div class="acoes"><button data-a="fechar">Fechar</button></div>`);
+      abrir(`<h2>Cofre · chaves do YouTube</h2><div class="linhas">${k.length ? k.map(x => `<div><span>${esc(x.nome)} · ${x.ativa ? (x.cooldown ? "descansando" : "ativa") : "desligada"} · uso ${x.usado}</span>${x.ativa ? `<button data-a="revogar" data-id="${esc(x.id)}" style="min-height:30px;padding:2px 10px;font-size:12px">Desligar</button>` : ""}</div>`).join("") : linha("Chaves","nenhuma")}${mc.status === "fulfilled" ? linha("Acessos MCP", mc.value.tokens.filter(t => t.ativo).length+" ativos") + linha("MCP escrita", mc.value.escrita ? "ligada" : "desligada") : ""}</div>
+        <div class="busca"><input id="kNome" placeholder="nome (ex.: chave 2)" maxlength="60" aria-label="Nome da chave" autocomplete="off"></div>
+        <div class="busca"><input id="kChave" type="password" placeholder="cole a chave da API do YouTube" aria-label="Chave da API" autocomplete="off"><button class="pri" data-a="addchave">Adicionar</button></div>
+        <div id="kErro" role="alert" style="color:var(--acento);font-size:13px"></div>
+        <div class="acoes"><button data-a="fechar">Fechar</button></div>`);
     } else if(id === "custo"){
       const c = await api("/custos");
-      abrir(`<h2>Galpão · custos</h2><div class="linhas">${linha("Gasto hoje","US$ "+c.total_usd)}${linha("Teto diário","US$ "+c.teto_usd)}${linha("Cota usada",c.quota.usado+" / "+c.quota.limite)}</div>
+      abrir(`<h2>Galpão · custos</h2><div class="linhas">${linha("Gasto hoje","US$ "+c.total_usd)}${linha("Teto diário","US$ "+c.teto_usd)}${linha("Cota usada",c.quota.usado+" / "+c.quota.limite)}${linha("Última limpeza", VIVA.limpeza_ts ? "há "+Math.max(1,Math.round((Date.now()/1000-VIVA.limpeza_ts)/3600))+" h" : "ainda não")}</div>
         <div class="acoes"><button data-a="fechar">Fechar</button></div>`);
     }
   }catch(e){ abrir(`<h2>Erro</h2><p>${esc(e.message)}</p><div class="acoes"><button data-a="fechar">Fechar</button></div>`); status(e.message,"err"); }
@@ -506,6 +532,29 @@ painel.addEventListener("click", async ev => {
   if(b.dataset.a === "fechar") fechar();
   else if(b.dataset.a === "chave") $("#bChave").click();
   else if(b.dataset.a === "buscar") buscar();
+  else if(["postar","descartar","ferias","revogar","addchave"].includes(b.dataset.a)){
+    const ac = b.dataset.a, id = encodeURIComponent(b.dataset.id || "");
+    const aviso = {postar:"Enviar este vídeo ao YouTube como PRIVADO? Isso usa a cota do YouTube.",
+                   descartar:"Descartar este vídeo do estoque?",
+                   ferias: b.dataset.on === "1" ? "Ligar o modo férias? Vídeos agendados voltam para o estoque." : "",
+                   revogar:"Desligar esta chave?"}[ac];
+    if(aviso && !confirm(aviso)) return;
+    b.disabled = true;
+    try{
+      if(ac === "postar") await api("/amaze/"+id+"/postar", {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify({privacidade:"private"})});
+      else if(ac === "descartar") await api("/amaze/"+id+"/descartar", {method:"POST"});
+      else if(ac === "ferias") await api("/amaze/ferias?on="+(b.dataset.on === "1"), {method:"POST"});
+      else if(ac === "revogar") await api("/yt/keys/"+id, {method:"DELETE"});
+      else {
+        await api("/yt/keys", {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify({nome:$("#kNome").value, chave:$("#kChave").value})});
+      }
+      abrirAlvo(ac === "revogar" || ac === "addchave" ? "chaves" : "amaze");
+    }catch(e){
+      b.disabled = false;
+      const k = $("#kErro"); if(ac === "addchave" && k) k.textContent = e.message;
+      else abrir(`<h2>Não deu</h2><p>${esc(e.message)}</p><div class="acoes"><button data-a="fechar">Fechar</button></div>`);
+    }
+  }
   else if(b.dataset.a === "reparar" || b.dataset.a === "ignorar"){
     const rep = b.dataset.a === "reparar";
     if(rep && !confirm("Mandar refazer esta parte do vídeo? Pode gastar créditos das IAs.")) return;

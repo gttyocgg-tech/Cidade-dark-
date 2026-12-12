@@ -20,6 +20,9 @@ def _rodar(nome, arq):
     try:
         r = subprocess.run([sys.executable, os.path.join(TOOLS, arq)],
                            capture_output=True, text=True, timeout=1800)
+        if nome == "limpeza" and r.returncode == 0:
+            from . import db
+            db.kv("limpeza_ts", str(time.time()))
         print(f"[agenda] {nome}: codigo {r.returncode} {r.stdout.strip()[-200:]}"
               f"{(' ERRO ' + r.stderr.strip()[-300:]) if r.returncode else ''}", flush=True)
     except Exception as e:
