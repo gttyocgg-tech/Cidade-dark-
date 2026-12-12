@@ -1,6 +1,6 @@
 import asyncio, json, os, shutil, threading, time, uuid
 from . import (db, pipeline, yt, gerador, midia, experimento, hooks, repeticao,
-               pesquisa, checagem, ritmo, notificar)
+               pesquisa, checagem, ritmo, notificar, prefeitura)
 
 MAX_REV = 2
 GATE = 75
@@ -100,6 +100,25 @@ def publish(job_id, ch, work):
             postar(pid, ch["id"], pref["privacidade"], None)
         except Exception as e:
             db.log(job_id, f"auto falhou: {e}")
+
+def auditar(job_id, work, script, meta, fontes=""):
+    """Prefeitura: auditoria final contra as diretrizes. Nunca derruba o job."""
+    if os.getenv("PREFEITURA", "1") == "0":
+        return "liberado"
+    with db.conn() as c:  # uma rodada nova substitui os achados da anterior
+        c.execute("UPDATE achados SET estado='obsoleto' WHERE job_id=?"
+                  " AND estado IN ('aberto','reparando')", (job_id,))
+    try:
+        prefeitura.arquivo(job_id, work, meta)
+    except Exception as e:
+        db.log(job_id, f"prefeitura (arquivo) falhou: {e}")
+    try:
+        asyncio.run(prefeitura.conteudo(job_id, script, meta, fontes))
+    except Exception as e:
+        db.log(job_id, f"prefeitura (conteudo) falhou: {e}")
+    v = prefeitura.resumo(job_id)
+    db.log(job_id, f"prefeitura: {v['veredito']} ({v['bloqueia']} bloqueiam, {v['ajusta']} ajustes, {v['aviso']} avisos)")
+    return v["veredito"]
 
 def run(job_id):
     with db.conn() as c:
@@ -231,13 +250,18 @@ def run(job_id):
         stage("capa", 92)
         pipeline.gerar_thumb(imgs[0], meta["title"], os.path.join(work, "thumb.jpg"))
 
+        stage("prefeitura", 94)
+        veredito = auditar(job_id, work, script, meta, bloco)
+
         if (os.getenv("AUTO_APROVAR") == "1"
-                and score >= int(os.getenv("AUTO_APROVAR_MIN", "85")) and not rep):
+                and score >= int(os.getenv("AUTO_APROVAR_MIN", "85")) and not rep
+                and veredito != "barrado"):
             stage("publicando", 97)
             return publish(job_id, ch, work)
 
         stage("aguardando_publicacao", 95, status="waiting")
-        request_approval(job_id, "publicacao", {"score": score, "meta": meta, "video": video})
+        request_approval(job_id, "publicacao", {"score": score, "meta": meta, "video": video,
+                                                "prefeitura": veredito})
 
     except pipeline.BudgetError as e:
         with db.conn() as c:

@@ -58,6 +58,10 @@ if len(serie) >= 3:
         alertas.append({"tipo": "queda_postagem", "canal": "todos",
                         "de": round(antiga), "para": round(tend)})
 
+with db.conn() as c:
+    for r in c.execute("SELECT channel_id, IFNULL(SUM(views),0) v FROM pronto"
+                       " WHERE video_id IS NOT NULL GROUP BY channel_id").fetchall():
+        db.kv(f"views:{r['channel_id']}", str(int(r["v"])))
 db.kv(f"semana:{time.strftime('%Y-%m-%d')}", json.dumps(resumo, ensure_ascii=False))
 db.kv("alertas", json.dumps(alertas, ensure_ascii=False))
 print(f"nota {saude.registrar()} · {len(alertas)} alertas")
