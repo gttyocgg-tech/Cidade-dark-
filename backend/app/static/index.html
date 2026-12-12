@@ -119,6 +119,7 @@ body.noite .dica{color:rgba(232,236,240,.6)}
       <label class="cp">Idioma dos vídeos<select id="nIdioma"><option value="pt-BR">Português (Brasil)</option></select></label>
       <label class="cp">Formato<select id="nFormato"><option value="6">Vídeos longos</option><option value="1">Shorts</option></select></label>
     </div>
+    <label class="cp">Duração do vídeo (em minutos: 1, 10, 60 = 1 hora…)<input id="nDur" type="number" inputmode="decimal" min="0.5" max="60" step="0.5" value="6" required></label>
     <label class="cp">Canais de referência (um por linha, link ou nome) *<textarea id="nRefs" required rows="3" maxlength="1500" placeholder="https://youtube.com/@canal&#10;Nome de outro canal"></textarea></label>
     <label class="cp">Thumbnails de referência (imagens)<input id="nThumbs" type="file" accept="image/*" multiple></label>
     <label class="cp">Como você imagina a edição? (opcional: prompt ou link de vídeo de exemplo)<textarea id="nEstilo" rows="3" maxlength="1500" placeholder="ex.: cortes rápidos, ilustração parada, narração calma"></textarea></label>
@@ -602,18 +603,21 @@ $("#bNovo").onclick = () => {
   $("#fNovo").reset(); $("#nErro").textContent = "";
   dNovo.showModal(); $("#nNome").focus();
 };
+$("#nFormato").onchange = () => { $("#nDur").value = $("#nFormato").value; };
 $("#nCancela").onclick = () => dNovo.close();
 $("#fNovo").addEventListener("submit", async ev => {
   ev.preventDefault();
   const nome = $("#nNome").value.trim(), nicho = $("#nNicho").value.trim(), refs = $("#nRefs").value.trim();
   if(!nome || !nicho || !refs){ $("#nErro").textContent = "Preencha nome, nicho e pelo menos um canal de referência."; return; }
+  const dur = parseFloat($("#nDur").value);
+  if(!(dur >= 0.5 && dur <= 60)){ $("#nErro").textContent = "A duração vai de 0,5 a 60 minutos (60 = 1 hora)."; return; }
   const fotos = [...$("#nThumbs").files].filter(f => f.type.startsWith("image/")).slice(0, 12);
   if(fotos.some(f => f.size > 8e6)){ $("#nErro").textContent = "Cada imagem pode ter até 8 MB."; return; }
   const ok = $("#nOk"); ok.disabled = true; $("#nErro").textContent = ""; ok.textContent = "Criando…";
   let aviso = "";
   try{
     const r = await api("/channels", {method:"POST", headers:{"content-type":"application/json"},
-      body: JSON.stringify({name:nome, niche:nicho, minutes:parseFloat($("#nFormato").value),
+      body: JSON.stringify({name:nome, niche:nicho, minutes:dur,
         idioma:$("#nIdioma").value, referencias:refs, estilo:$("#nEstilo").value.trim()})});
     if(fotos.length){
       try{
