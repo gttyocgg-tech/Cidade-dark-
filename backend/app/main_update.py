@@ -2,7 +2,7 @@ import asyncio, csv, io, json, os, secrets, time, uuid
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel
-from . import (db, office, yt, busca, yt_api, saude, prefeitura, clima, oauth_local)
+from . import (segredos, db, office, yt, busca, yt_api, saude, prefeitura, clima, oauth_local)
 from .security import encrypt, decrypt
 from .schema_extra import migrate_extra
 
@@ -11,6 +11,7 @@ D = [Depends(lambda: None)]
 
 def iniciar():
     migrate_extra()
+    segredos.carregar()
     with db.conn() as c:
         c.execute("UPDATE pronto SET estado='estoque' WHERE estado='postando'")
 
@@ -377,6 +378,29 @@ def comparar(ordenar: str = "taxa"):
     k = {"taxa": lambda x: -x["taxa"], "views": lambda x: -x["views"],
          "estoque": lambda x: -x["estoque"]}
     return sorted(d["canais"], key=k.get(ordenar, k["taxa"]))
+
+class SegredoIn(BaseModel):
+    nome: str
+    valor: str
+
+@router.get("/segredos")
+def segredos_estado():
+    return segredos.estado()
+
+@router.post("/segredos")
+def segredos_salvar(d: SegredoIn):
+    v = d.valor.strip()
+    if d.nome not in segredos.NOMES or len(v) < 6 or len(v) > 500 or any(ch.isspace() for ch in v):
+        raise HTTPException(400, "escolha a chave e cole o valor completo, sem espacos")
+    segredos.salvar(d.nome, v)
+    return {"ok": True}
+
+@router.delete("/segredos/{nome}")
+def segredos_apagar(nome: str):
+    if nome not in segredos.NOMES:
+        raise HTTPException(404, "chave desconhecida")
+    segredos.apagar(nome)
+    return {"ok": True}
 
 @router.get("/yt/keys")
 def chaves():

@@ -519,12 +519,18 @@ async function abrirAlvo(id){
       abrir(`<h2>Torre de Busca</h2><p>Procure canais novos em alta no YouTube.</p><div class="busca"><input id="qBusca" placeholder="ex.: histórias de terror" aria-label="Buscar canais"><button class="pri" data-a="buscar">Buscar</button></div><div id="saiBusca"></div><div class="acoes"><button data-a="fechar">Fechar</button></div>`);
       $("#qBusca").focus();
     } else if(id === "chaves"){
-      const [ks, mc] = await Promise.allSettled([api("/yt/keys"), api("/mcp/estado")]);
+      const [ks, mc, sg] = await Promise.allSettled([api("/yt/keys"), api("/mcp/estado"), api("/segredos")]);
+      const ia = sg.status === "fulfilled" ? sg.value : [];
       const k = ks.status === "fulfilled" ? ks.value : [];
-      abrir(`<h2>Cofre · chaves do YouTube</h2><div class="linhas">${k.length ? k.map(x => `<div><span>${esc(x.nome)} · ${x.ativa ? (x.cooldown ? "descansando" : "ativa") : "desligada"} · uso ${x.usado}</span>${x.ativa ? `<button data-a="revogar" data-id="${esc(x.id)}" style="min-height:30px;padding:2px 10px;font-size:12px">Desligar</button>` : ""}</div>`).join("") : linha("Chaves","nenhuma")}${mc.status === "fulfilled" ? linha("Acessos MCP", mc.value.tokens.filter(t => t.ativo).length+" ativos") + linha("MCP escrita", mc.value.escrita ? "ligada" : "desligada") : ""}</div>
+      abrir(`<h2>Cofre · chaves</h2><p style="margin:0 0 4px">YouTube (para Busca e Amaze)</p><div class="linhas">${k.length ? k.map(x => `<div><span>${esc(x.nome)} · ${x.ativa ? (x.cooldown ? "descansando" : "ativa") : "desligada"} · uso ${x.usado}</span>${x.ativa ? `<button data-a="revogar" data-id="${esc(x.id)}" style="min-height:30px;padding:2px 10px;font-size:12px">Desligar</button>` : ""}</div>`).join("") : linha("Chaves","nenhuma")}${mc.status === "fulfilled" ? linha("Acessos MCP", mc.value.tokens.filter(t => t.ativo).length+" ativos") + linha("MCP escrita", mc.value.escrita ? "ligada" : "desligada") : ""}</div>
         <div class="busca"><input id="kNome" placeholder="nome (ex.: chave 2)" maxlength="60" aria-label="Nome da chave" autocomplete="off"></div>
         <div class="busca"><input id="kChave" type="password" placeholder="cole a chave da API do YouTube" aria-label="Chave da API" autocomplete="off"><button class="pri" data-a="addchave">Adicionar</button></div>
         <div id="kErro" role="alert" style="color:var(--acento);font-size:13px"></div>
+        <p style="margin:14px 0 4px">Chaves de IA (texto, imagem, pesquisa)</p>
+        <div class="linhas">${ia.map(x => `<div><span>${esc(x.rotulo)} · ${x.origem === "cofre" ? "no cofre" : x.origem === "railway" ? "no Railway" : "falta"}</span>${x.origem === "cofre" ? `<button data-a="limpasegredo" data-n="${esc(x.nome)}" style="min-height:30px;padding:2px 10px;font-size:12px">Remover</button>` : ""}</div>`).join("")}</div>
+        <div class="busca"><select id="sNome" aria-label="Qual chave">${ia.map(x => `<option value="${esc(x.nome)}">${esc(x.rotulo)}</option>`).join("")}</select></div>
+        <div class="busca"><input id="sValor" type="password" placeholder="cole a chave aqui" aria-label="Valor da chave" autocomplete="off"><button class="pri" data-a="addsegredo">Salvar</button></div>
+        <div id="sErro" role="alert" style="color:var(--acento);font-size:13px"></div>
         <div class="acoes"><button data-a="fechar">Fechar</button></div>`);
     } else if(id === "custo"){
       const c = await api("/custos");
@@ -538,12 +544,12 @@ painel.addEventListener("click", async ev => {
   if(b.dataset.a === "fechar") fechar();
   else if(b.dataset.a === "chave") $("#bChave").click();
   else if(b.dataset.a === "buscar") buscar();
-  else if(["postar","descartar","ferias","revogar","addchave"].includes(b.dataset.a)){
+  else if(["postar","descartar","ferias","revogar","addchave","addsegredo","limpasegredo"].includes(b.dataset.a)){
     const ac = b.dataset.a, id = encodeURIComponent(b.dataset.id || "");
     const aviso = {postar:"Enviar este vídeo ao YouTube como PRIVADO? Isso usa a cota do YouTube.",
                    descartar:"Descartar este vídeo do estoque?",
                    ferias: b.dataset.on === "1" ? "Ligar o modo férias? Vídeos agendados voltam para o estoque." : "",
-                   revogar:"Desligar esta chave?"}[ac];
+                   revogar:"Desligar esta chave?", limpasegredo:"Remover esta chave do cofre?"}[ac];
     if(aviso && !confirm(aviso)) return;
     b.disabled = true;
     try{
@@ -551,13 +557,15 @@ painel.addEventListener("click", async ev => {
       else if(ac === "descartar") await api("/amaze/"+id+"/descartar", {method:"POST"});
       else if(ac === "ferias") await api("/amaze/ferias?on="+(b.dataset.on === "1"), {method:"POST"});
       else if(ac === "revogar") await api("/yt/keys/"+id, {method:"DELETE"});
+      else if(ac === "limpasegredo") await api("/segredos/"+encodeURIComponent(b.dataset.n), {method:"DELETE"});
+      else if(ac === "addsegredo") await api("/segredos", {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify({nome:$("#sNome").value, valor:$("#sValor").value})});
       else {
         await api("/yt/keys", {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify({nome:$("#kNome").value, chave:$("#kChave").value})});
       }
-      abrirAlvo(ac === "revogar" || ac === "addchave" ? "chaves" : "amaze");
+      abrirAlvo(["revogar","addchave","addsegredo","limpasegredo"].includes(ac) ? "chaves" : "amaze");
     }catch(e){
       b.disabled = false;
-      const k = $("#kErro"); if(ac === "addchave" && k) k.textContent = e.message;
+      const k = $(ac === "addsegredo" ? "#sErro" : "#kErro"); if((ac === "addchave" || ac === "addsegredo") && k) k.textContent = e.message;
       else abrir(`<h2>Não deu</h2><p>${esc(e.message)}</p><div class="acoes"><button data-a="fechar">Fechar</button></div>`);
     }
   }
